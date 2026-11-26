@@ -224,14 +224,21 @@ class _HomePageState extends State<HomePage> {
                       child: IndexedStack(
                         index: _page,
                         children: [
-                          ScriptsPage(app: app),
-                          ToolsPage(app: app),
-                          SchedulePage(app: app),
-                          HistoryPage(app: app),
-                          HelpPage(app: app),
-                          VisionPage(app: app),
-                          ClipboardPage(app: app),
-                          SettingsPage(app: app),
+                          // Keep tooltip and other overlay semantics with
+                          // their page when the IndexedStack hides the page.
+                          // Flutter's Windows bridge can crash on orphaned
+                          // nodes (flutter/flutter#175041).
+                          for (final page in [
+                            ScriptsPage(app: app),
+                            ToolsPage(app: app),
+                            SchedulePage(app: app),
+                            HistoryPage(app: app),
+                            HelpPage(app: app),
+                            VisionPage(app: app),
+                            ClipboardPage(app: app),
+                            SettingsPage(app: app),
+                          ])
+                            Overlay.wrap(clipBehavior: Clip.none, child: page),
                         ],
                       ),
                     ),

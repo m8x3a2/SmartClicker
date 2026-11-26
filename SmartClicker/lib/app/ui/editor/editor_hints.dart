@@ -51,9 +51,8 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
     if (_portal.isShowing) _setState(() {});
   }
 
-  Widget _pictureOverlay(BuildContext context) {
+  Widget _pictureOverlay(Size screen, Offset anchor) {
     final p = _picture!;
-    final screen = MediaQuery.sizeOf(context);
     const maxW = 360.0, maxH = 220.0;
     double dw = 0, dh = 0;
     if (p.bytes != null && p.w > 0 && p.h > 0) {
@@ -64,11 +63,11 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
     }
     final width = p.bytes == null ? 380.0 : math.max(240.0, dw + 24);
     final height = p.bytes == null ? 62.0 : dh + 50;
-    final left = _anchor.dx
+    final left = anchor.dx
         .clamp(8.0, math.max(8.0, screen.width - width - 8))
         .toDouble();
-    final above = _anchor.dy - height - 4;
-    final top = above > 8 ? above : _anchor.dy + _lineHeight + 4;
+    final above = anchor.dy - height - 4;
+    final top = above > 8 ? above : anchor.dy + _lineHeight + 4;
     return Positioned(
       left: left,
       top: top,
@@ -276,17 +275,20 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
   }
 
   Widget _assistOverlay(BuildContext context) {
-    if (_picture != null) return _pictureOverlay(context);
-    if (_items.isEmpty) return const SizedBox.shrink();
-    final screen = MediaQuery.sizeOf(context);
+    if (_picture == null && _items.isEmpty) return const SizedBox.shrink();
+    final overlay = Overlay.of(context).context.findRenderObject();
+    if (overlay is! RenderBox || !overlay.hasSize) return const SizedBox.shrink();
+    final screen = overlay.size;
+    final anchor = overlay.globalToLocal(_anchor);
+    if (_picture != null) return _pictureOverlay(screen, anchor);
     final width = math.min(520.0, screen.width - 16);
     final shown = math.min(_items.length, _CodeEditorState._maxItems);
     final height = _isList ? shown * _CodeEditorState._itemHeight + 8 : 62.0;
-    final left = _anchor.dx
+    final left = anchor.dx
         .clamp(8.0, math.max(8.0, screen.width - width - 8))
         .toDouble();
-    final below = _anchor.dy + _lineHeight + 2;
-    final above = _anchor.dy - height - 2;
+    final below = anchor.dy + _lineHeight + 2;
+    final above = anchor.dy - height - 2;
     // The list opens below the line, the signature hint above it.
     final double top;
     if (_isList) {

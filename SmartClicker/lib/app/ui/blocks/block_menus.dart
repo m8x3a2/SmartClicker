@@ -63,11 +63,12 @@ Future<String?> _askCode(
 
 extension _BlocksEditorStateBlockMenus on _BlocksEditorState {
   Future<T?> _menu<T>(Offset at, List<PopupMenuEntry<T>> items) {
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    // showMenu pushes a route into the Navigator's overlay.
+    final overlay = Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
     return showMenu<T>(
       context: context,
       position: RelativeRect.fromRect(
-        Rect.fromLTWH(at.dx, at.dy, 0, 0),
+        overlay.globalToLocal(at) & Size.zero,
         Offset.zero & overlay.size,
       ),
       items: items,

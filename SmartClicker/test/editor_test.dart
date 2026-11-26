@@ -72,6 +72,38 @@ void main() {
     expect(c.selection.baseOffset, 'wait_pixel('.length);
   });
 
+  testWidgets('подсказка остаётся у текста внутри оверлея раздела', (tester) async {
+    final controller = CodeController();
+    final line = ValueNotifier<int>(0);
+    addTearDown(controller.dispose);
+    addTearDown(line.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.only(left: 110, top: 72),
+          child: Overlay.wrap(
+            child: CodeEditor(
+              controller: controller,
+              currentLine: line,
+              errorLine: line,
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    final input = find.byType(TextField);
+    await tester.enterText(input, 'wait_p');
+    await tester.pump();
+
+    final hint = find.textContaining('wait_pixel(x, y');
+    expect(hint, findsOneWidget);
+    final inputOrigin = tester.getTopLeft(input);
+    final hintOrigin = tester.getTopLeft(hint);
+    expect(hintOrigin.dx - inputOrigin.dx, inInclusiveRange(0, 32));
+    expect(hintOrigin.dy - inputOrigin.dy, inInclusiveRange(0, 60));
+  });
+
   testWidgets('Enter сохраняет отступ и углубляет после {', (tester) async {
     final c = await pumpEditor(tester, '');
     await tester.enterText(find.byType(TextField), '    repeat (3) {');

@@ -60,13 +60,19 @@ class LandmarksRow extends StatelessWidget {
               const Text('размер', style: TextStyle(color: mutedText)),
               SizedBox(
                 width: 140,
-                child: Slider(
-                  min: 6,
-                  max: 40,
-                  divisions: 17,
-                  value: s.markSize.clamp(6, 40).toDouble(),
-                  label: '${s.markSize} px',
-                  onChanged: (v) => app.setLandmarkStyle(size: v.round()),
+                // The value indicator stays in the slider's semantics
+                // subtree even when Tools is offstage (flutter/flutter#190357).
+                child: Overlay.wrap(
+                  alwaysSizeToContent: true,
+                  clipBehavior: Clip.none,
+                  child: Slider(
+                    min: 6,
+                    max: 40,
+                    divisions: 17,
+                    value: s.markSize.clamp(6, 40).toDouble(),
+                    label: '${s.markSize} px',
+                    onChanged: (v) => app.setLandmarkStyle(size: v.round()),
+                  ),
                 ),
               ),
               Text(
