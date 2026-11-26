@@ -218,6 +218,15 @@ extension AppControllerFiles on AppController {
         _onMapAction(e);
       case 'ghost':
         _ghostOnceDone();
+      case 'dry':
+        // set_option("dry_run", …) in the script: the start line said otherwise.
+        _runDry = e['on'] == true;
+        _log(
+            'system',
+            _runDry
+                ? '🧪 Скрипт включил тестовый режим (set_option) — дальше без кликов'
+                : '⚠ Скрипт выключил тестовый режим (set_option) — дальше клики настоящие',
+            (e['l'] as int?) ?? 0);
       case 'mark':
         backend.showMarker((e['x'] as num).toInt(), (e['y'] as num).toInt(),
             shape: settings.clickMarkShape, rgb: settings.clickMarkColor, size: settings.clickMarkSize);

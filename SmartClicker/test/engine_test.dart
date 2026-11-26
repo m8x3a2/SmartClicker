@@ -237,6 +237,19 @@ console.log(await f())
       expect(r.events.where((e) => e['t'] == 'ghost').map((e) => e['on']), [false]);
     });
 
+    test('set_option("dry_run") сообщает о смене тестового режима', () async {
+      final r = await run('set_option("dry_run", false)\nset_option("dry_run", true)\n'
+          'set_option("dry_run", true)\nclick(1, 2)',
+          cfg: {'dryRun': true});
+      expect(r.status, 'ok');
+      // Only real changes: the first call turns it off, the second back on.
+      expect(r.events.where((e) => e['t'] == 'dry').map((e) => [e['on'], e['l']]), [
+        [false, 1],
+        [true, 2]
+      ]);
+      expect(r.backend.calls.where((c) => c.startsWith('move')), isEmpty);
+    });
+
     test('key нажимает и отпускает сочетание в правильном порядке', () async {
       final r = await run('key("ctrl+shift+a")');
       expect(r.backend.calls, [

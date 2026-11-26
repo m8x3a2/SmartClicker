@@ -402,7 +402,7 @@ const functionSpecs = <FSpec>[
       returns: 'снимок — для changed / same / region_diff', saveAs: 's', statement: false),
   FSpec('changed', 'screen', 'область снимка {snap} изменилась', [_snap],
       'changed(s)',
-      named: ['tolerance', 'percent'], returns: 'true — изменилась', saveAs: 'diff', statement: false),
+      named: ['tolerance', 'percent'], returns: 'true — изменилась', saveAs: 'moved', statement: false),
   FSpec('find_images', 'screen', 'найти все места картинки {name}', [_picture, _ax, _ay, _aw, _ah],
       'find_images("монета")',
       named: [..._image, 'max'], returns: 'список {x, y} — сверху вниз, слева направо; [] — нет',

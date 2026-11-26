@@ -11,6 +11,7 @@ import '../editor/code_editor.dart' show wrapMark;
 import '../widgets/page_parts.dart';
 import '../widgets/hotkey_dialog.dart';
 import 'quick_settings.dart';
+import 'window_shortcuts.dart';
 import 'access_card.dart';
 import 'data_folder.dart';
 import 'backup_dialogs.dart';
@@ -409,6 +410,7 @@ class SettingsPage extends StatelessWidget {
                             'Клавиша перехватывается, только когда она что-то делает: '
                             'пока ничего не запущено, F12, F8 и клавиша запуска работают в других программах как обычно'),
                   ]),
+                  _card(context, 'Сочетания в окне программы (не меняются)', 'windowKeys', windowShortcutRows()),
                   _card(context, 'Запуск', 'run', [
                     _row('Отсчёт перед запуском, с', _int(s.runDelaySec, (v) => s.runDelaySec = v, max: 600),
                         hint: 'Время, чтобы переключиться в нужное окно'),

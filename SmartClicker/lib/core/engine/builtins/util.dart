@@ -100,7 +100,10 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
           timeJitter = v is Percent ? v.value / 100 : _n(c, v, name).toDouble();
           if (timeJitter > 1) timeJitter /= 100;
         case 'dry_run':
-          dryRun = truthy(v);
+          // The run log says at start whether it is a test run: tell it the change.
+          final on = truthy(v);
+          if (on != dryRun) emit({'t': 'dry', 'on': on, 'l': _shownLine});
+          dryRun = on;
         case 'type_delay':
           typeDelay = _n(c, v, name);
         case 'action_delay':
