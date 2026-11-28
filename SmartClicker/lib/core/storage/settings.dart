@@ -4,7 +4,8 @@ import 'dart:convert';
 
 /// Settings by the blocks of the settings page (names in settings.json).
 /// 'layout' is the look of the window; "reset all" resets it too. Not
-/// reset at all: keys of single scripts, breakpoints, the OCR engine.
+/// reset at all: keys of single scripts, breakpoints, the OCR engine, the
+/// language of the interface.
 const settingsGroups = <String, List<String>>{
   'general': ['recPercent', 'showClicks', 'clickMarkShape', 'clickMarkColor', 'clickMarkSize', 'pickFromWindow', 'pickFreeze', 'markColor', 'markSize'],
   'editor': ['hintTyping', 'hintHover', 'codeWrap'],
@@ -222,6 +223,11 @@ class Settings {
   /// became the default switch to it once.
   bool ocrChosen = false;
 
+  /// Language of the interface: 'ru', 'en' or a loaded one ("lang_deutsch",
+  /// languages/lang_deutsch.json in the data folder). Older settings files
+  /// have none: Russian.
+  String language = 'ru';
+
   Settings();
 
   /// The values of [keys] (names in settings.json) are the defaults.
@@ -346,6 +352,8 @@ class Settings {
     s.blocksCode = get('blocksCode', s.blocksCode);
     s.blocksSplitPct = get('blocksSplitPct', s.blocksSplitPct).clamp(15, 85);
     s.ocrChosen = get('ocrChosen', false);
+    final lang = get('language', s.language).trim();
+    if (lang.isNotEmpty) s.language = lang;
     if (s.ocrChosen) s.ocrEngine = get('ocrEngine', s.ocrEngine);
     return s;
   }
@@ -435,5 +443,6 @@ class Settings {
         'blocksSplitPct': blocksSplitPct,
         'ocrEngine': ocrEngine,
         'ocrChosen': ocrChosen,
+        'language': language,
       };
 }

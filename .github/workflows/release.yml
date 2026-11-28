@@ -1,4 +1,5 @@
-# Builds the portable Windows ZIP (unpack and run, no installer).
+# Builds the portable Windows x64 ZIP (unpack and run, no installer).
+# Windows is the only supported platform.
 # Tag "v1.2.0" -> tests, build and a GitHub Release with the ZIP attached.
 # Manual run (Actions -> Release -> Run workflow) -> only a downloadable artifact.
 name: Release
@@ -39,6 +40,9 @@ jobs:
       - name: Dependencies
         run: flutter pub get
 
+      - name: Analyze
+        run: flutter analyze
+
       - name: Tests
         run: flutter test
 
@@ -47,6 +51,27 @@ jobs:
           flutter build windows --release
           --build-number=${{ github.run_number }}
           --dart-define=APP_VERSION=${{ env.APP_VERSION }}
+
+      # The ZIP must carry the offline OCR (PaddleOCR + ONNX Runtime, copied by
+      # windows/CMakeLists.txt to data/ocr) and nothing of a user: no userdata,
+      # scripts, settings, logs, dumps or history.
+      - name: Check bundle
+        run: |
+          $rel = 'build/windows/x64/runner/Release'
+          $need = @('smart_clicker.exe', 'flutter_windows.dll', 'data/app.so', 'data/icudtl.dat',
+                    'data/ocr/onnxruntime.dll', 'data/ocr/ch_PP-OCRv5_mobile_det.onnx',
+                    'data/ocr/eslav_PP-OCRv5_rec_mobile_infer.onnx', 'data/ocr/ppocrv5_eslav_dict.txt',
+                    'data/ocr/LICENSES.txt')
+          $missing = $need | Where-Object { -not (Test-Path (Join-Path $rel $_)) }
+          if ($missing) { throw "Missing in the release folder: $($missing -join ', ')" }
+          $bad = Get-ChildItem $rel -Recurse -Force | Where-Object {
+            $_.Name -in @('userdata', 'scripts', 'settings.json', 'history.json', 'notifications.json',
+                          'state.json', 'safety.json', 'languages') -or
+            $_.Extension -in @('.log', '.dmp', '.cks')
+          }
+          if ($bad) { throw "User files in the release folder: $($bad.FullName -join ', ')" }
+          Get-ChildItem $rel -Recurse -File | Measure-Object -Property Length -Sum |
+            ForEach-Object { "Files: $($_.Count), bytes: $($_.Sum)" }
 
       - name: Pack
         run: |

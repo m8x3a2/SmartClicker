@@ -26,6 +26,8 @@ class AppPaths {
   String get logs => _p('logs');
   String get files => _p('files');
   String get notes => _p('notes');
+  /// Translations loaded by the user (Settings → Language): lang_*.json.
+  String get languages => _p('languages');
   /// Folder of the accurate text recognition: the one shipped next to the
   /// executable (data/ocr), otherwise the user's own (downloaded / imported).
   String get ocr {

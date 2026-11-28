@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../l10n/l10n.dart';
 import '../../state/app_controller.dart';
 import '../editor/code_editor.dart';
 import '../mini_panel/mini_panel.dart';
@@ -132,7 +133,13 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-              if (compact) Positioned.fill(child: MiniPanel(app: app)),
+              if (compact)
+                Positioned.fill(
+                  child: Overlay.wrap(
+                    clipBehavior: Clip.none,
+                    child: MiniPanel(app: app),
+                  ),
+                ),
             ],
           );
         },
@@ -166,23 +173,23 @@ class _HomePageState extends State<HomePage> {
                 onDestinationSelected: (i) => setState(() => _page = i),
                 labelType: NavigationRailLabelType.all,
                 minWidth: 96,
-                destinations: const [
+                destinations: [
                   NavigationRailDestination(
-                      icon: Icon(Icons.code), label: Text('Скрипты')),
+                      icon: const Icon(Icons.code), label: Text(tr('nav.scripts'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.my_location), label: Text('Инструменты')),
+                      icon: const Icon(Icons.my_location), label: Text(tr('nav.tools'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.schedule), label: Text('Автозапуск')),
+                      icon: const Icon(Icons.schedule), label: Text(tr('nav.autorun'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.history), label: Text('История')),
+                      icon: const Icon(Icons.history), label: Text(tr('nav.history'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.menu_book), label: Text('Справка')),
+                      icon: const Icon(Icons.menu_book), label: Text(tr('nav.help'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.image_search), label: Text('Картинки')),
+                      icon: const Icon(Icons.image_search), label: Text(tr('nav.pictures'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.content_paste), label: Text('Буфер')),
+                      icon: const Icon(Icons.content_paste), label: Text(tr('nav.clipboard'))),
                   NavigationRailDestination(
-                      icon: Icon(Icons.settings), label: Text('Настройки')),
+                      icon: const Icon(Icons.settings), label: Text(tr('nav.settings'))),
                 ],
                 trailingAtBottom: true,
                 trailing: Padding(
@@ -192,19 +199,18 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
-                          tooltip: 'Быстрые настройки: самое нужное в одном месте',
+                          tooltip: tr('nav.quickSettings.tip'),
                           icon: const Icon(Icons.tune),
                           onPressed: () => showQuickSettings(context, app),
                         ),
                         IconButton(
-                          tooltip: 'Палитра команд (Ctrl+K): найти и сделать любое действие',
+                          tooltip: tr('nav.palette.tip'),
                           icon: const Icon(Icons.bolt),
                           onPressed: () => _palette(app),
                         ),
                       ]),
                       IconButton(
-                        tooltip: 'Мини-панель поверх всех окон: '
-                            'координаты курсора, запуск, пауза, стоп',
+                        tooltip: tr('nav.mini.tip'),
                         icon: const Icon(Icons.picture_in_picture_alt),
                         onPressed: () => app.setCompact(true),
                       ),
@@ -307,15 +313,20 @@ class _PickBanner extends StatelessWidget {
                       ? app.pickHint
                       : app.pickMode != 'point'
                           ? '${app.pickHint}   ·   ${c.x}, ${c.y}'
-                          : 'Кликните в нужное место:  ${c.x}, ${c.y} px   ·   '
-                              '${c.px.toStringAsFixed(2)}%, ${c.py.toStringAsFixed(2)}%   ·   ${c.hex}',
+                          : tr('home.pick.live', {
+                              'x': c.x,
+                              'y': c.y,
+                              'px': c.px.toStringAsFixed(2),
+                              'py': c.py.toStringAsFixed(2),
+                              'color': c.hex,
+                            }),
                   style: codeStyle.copyWith(fontSize: 13),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             TextButton(
-                onPressed: app.cancelPick, child: const Text('Отмена (Esc)')),
+                onPressed: app.cancelPick, child: Text(tr('home.pick.cancel'))),
           ],
         ),
       ),

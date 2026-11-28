@@ -1,29 +1,39 @@
 // Templates of the "New script" dialog: ready scripts with fields to fill.
+// Names, descriptions and field labels are in app/l10n/catalog_templates.dart.
 
 import 'package:flutter/material.dart';
+
+import '../l10n/l10n.dart';
 
 /// What a template parameter holds; the form picks the field by it.
 enum ParamKind { text, number, point, region, image, key, color }
 
 class TemplateParam {
-  final String id, label;
+  final String id;
+
+  /// Texts of the field: `textKey.label` and `textKey.help` in the catalog.
+  final String textKey;
   final ParamKind kind;
   final String initial;
+  const TemplateParam(this.id, this.textKey, this.kind, this.initial);
 
-  /// Shown under the field.
-  final String help;
-  const TemplateParam(this.id, this.label, this.kind, this.initial,
-      {this.help = ''});
+  String get label => tr('$textKey.label');
+
+  /// Shown under the field ('' — nothing).
+  String get help => L10n.has('$textKey.help') ? tr('$textKey.help') : '';
 }
 
 /// A ready-made script with a few blanks to fill in.
 class ScriptTemplate {
-  final String id, title, subtitle, description;
+  final String id;
   final IconData icon;
   final List<TemplateParam> params;
   final String Function(Map<String, String> v) _build;
-  const ScriptTemplate(this.id, this.title, this.subtitle, this.icon,
-      this.description, this.params, this._build);
+  const ScriptTemplate(this.id, this.icon, this.params, this._build);
+
+  String get title => tr('template.$id.title');
+  String get subtitle => tr('template.$id.subtitle');
+  String get description => tr('template.$id.description');
 
   Map<String, String> get defaults => {for (final p in params) p.id: p.initial};
 
@@ -37,14 +47,14 @@ class ScriptTemplate {
     for (final p in params) {
       final s = (v[p.id] ?? p.initial).trim();
       if (s.isEmpty) {
-        out[p.id] = 'Заполните поле';
+        out[p.id] = tr('template.error.empty');
       } else if (p.kind == ParamKind.number &&
           (num.tryParse(s.replaceAll(',', '.')) == null ||
               num.parse(s.replaceAll(',', '.')) < 0)) {
-        out[p.id] = 'Нужно число, 0 или больше';
+        out[p.id] = tr('template.error.number');
       } else if (p.kind == ParamKind.color &&
           !RegExp(r'^#?[0-9A-Fa-f]{6}$').hasMatch(s)) {
-        out[p.id] = 'Цвет в виде #RRGGBB';
+        out[p.id] = tr('template.error.color');
       }
     }
     return out;
@@ -62,39 +72,25 @@ String _header(String title, String text) =>
     '// $title\n${text.split('\n').map((l) => '// $l').join('\n')}\n'
     '// Остановить — клавиша стопа (по умолчанию F12).\n';
 
-const _point = TemplateParam('point', 'Куда нажимать (x, y)', ParamKind.point,
-    '50%, 50%',
-    help: 'Пиксели или проценты экрана. Точные координаты покажет F6 в редакторе');
-const _region = TemplateParam(
-    'region', 'Область (x, y, ширина, высота)', ParamKind.region, '40%, 5%, 20%, 6%',
-    help: 'Её удобно выделить: Инструменты → Выделить область — координаты скопируются');
+const _point = TemplateParam('point', 'param.point', ParamKind.point, '50%, 50%');
+const _region = TemplateParam('region', 'param.region', ParamKind.region, '40%, 5%, 20%, 6%');
 
-TemplateParam _image(String initial) => TemplateParam(
-    'image', 'Картинка', ParamKind.image, initial,
-    help: 'Имя сохранённой картинки (раздел «Картинки»). Её можно вырезать и потом');
+TemplateParam _image(String initial) => TemplateParam('image', 'param.image', ParamKind.image, initial);
 
 final scriptTemplates = <ScriptTemplate>[
   ScriptTemplate(
     'empty',
-    'Пустой скрипт',
-    'Начать с чистого листа',
     Icons.note_outlined,
-    'Пара строк для начала. Действия удобнее всего записать: кнопка «Запись» (F9).',
     const [],
     (v) => '// Новый скрипт\n\nwait(1s)\nclick(50%, 50%)\n',
   ),
   ScriptTemplate(
     'clicker',
-    'Автокликер',
-    'Клик в одну точку с паузой',
     Icons.ads_click,
-    'Нажимает в одну и ту же точку снова и снова. Можно задать, сколько раз, '
-        'или оставить 0 — тогда до остановки.',
     const [
       _point,
-      TemplateParam('pause', 'Пауза между кликами, мс', ParamKind.number, '1000',
-          help: '1000 мс = 1 секунда'),
-      TemplateParam('count', 'Сколько раз (0 — без конца)', ParamKind.number, '0'),
+      TemplateParam('pause', 'param.clicker.pause', ParamKind.number, '1000'),
+      TemplateParam('count', 'param.clicker.count', ParamKind.number, '0'),
     ],
     (v) {
       final count = num.parse(_num(v['count']!)).round();
@@ -108,16 +104,11 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'afk',
-    'Нажимать клавишу',
-    'Анти-AFK: клавиша через случайные паузы',
     Icons.keyboard_outlined,
-    'Время от времени нажимает клавишу, чтобы игра или программа не считала '
-        'вас отошедшим. Пауза каждый раз случайная — в заданных пределах.',
     const [
-      TemplateParam('key', 'Клавиша', ParamKind.key, 'space',
-          help: 'space, enter, w, f5, ctrl+s …'),
-      TemplateParam('min', 'Пауза от, с', ParamKind.number, '30'),
-      TemplateParam('max', 'Пауза до, с', ParamKind.number, '90'),
+      TemplateParam('key', 'param.afk.key', ParamKind.key, 'space'),
+      TemplateParam('min', 'param.afk.min', ParamKind.number, '30'),
+      TemplateParam('max', 'param.afk.max', ParamKind.number, '90'),
     ],
     (v) => '${_header('Нажимать клавишу', 'Нажимает ${v['key']} раз в ${v['min']}–${v['max']} с.')}\n'
         'repeat {\n'
@@ -128,18 +119,12 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'watch_area',
-    'Следить за областью',
-    'Изменилась или стала цветом — нажать',
     Icons.visibility_outlined,
-    'Смотрит на область экрана и, когда она изменилась (или стала нужного цвета, светлее, '
-        'темнее, замерла), нажимает в точку. После срабатывания может отдохнуть, '
-        'чтобы не нажимать снова и снова. Остальное время скрипт просто ждёт.',
     const [
       _region,
-      TemplateParam('when', 'Когда сработать', ParamKind.text, 'изменилась',
-          help: 'изменилась · #FF0000 (стала цветом; цвет — пипеткой) · светлее 120 · темнее 80 · не меняется 10s'),
-      TemplateParam('every', 'Как часто смотреть, с', ParamKind.number, '5'),
-      TemplateParam('pause', 'Отдых после срабатывания, мин (0 — без отдыха)', ParamKind.number, '0'),
+      TemplateParam('when', 'param.watch_area.when', ParamKind.text, 'изменилась'),
+      TemplateParam('every', 'param.watch_area.every', ParamKind.number, '5'),
+      TemplateParam('pause', 'param.watch_area.pause', ParamKind.number, '0'),
       _point,
     ],
     (v) {
@@ -157,14 +142,10 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'wait_click',
-    'Дождаться кнопки и нажать',
-    'Один раз, когда появится',
     Icons.touch_app_outlined,
-    'Ждёт, пока на экране появится картинка (например, кнопка «Играть» после '
-        'загрузки), и нажимает на неё.',
     [
       _image('кнопка'),
-      const TemplateParam('timeout', 'Ждать не дольше, с', ParamKind.number, '120'),
+      const TemplateParam('timeout', 'param.wait_click.timeout', ParamKind.number, '120'),
     ],
     (v) => '${_header('Дождаться кнопки и нажать', 'Ждёт «${v['image']}» до ${v['timeout']} с и нажимает.')}\n'
         'if (click_image(${q(v['image']!)}, timeout: ${_num(v['timeout']!)}s)) {\n'
@@ -175,14 +156,10 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'keep_clicking',
-    'Нажимать кнопку, когда появится',
-    'Следить за экраном без конца',
     Icons.visibility_outlined,
-    'Постоянно смотрит на экран и нажимает картинку каждый раз, когда она '
-        'появляется: «Продолжить», «Принять», крестик всплывающего окна.',
     [
       _image('кнопка'),
-      const TemplateParam('pause', 'Проверять раз в, мс', ParamKind.number, '1000'),
+      const TemplateParam('pause', 'param.keep_clicking.pause', ParamKind.number, '1000'),
     ],
     (v) => '${_header('Нажимать кнопку, когда появится', 'Следит за «${v['image']}» и нажимает её.')}\n'
         'repeat {\n'
@@ -195,14 +172,10 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'reward',
-    'Собирать награду каждые N минут',
-    'Раз в N минут нажать картинку',
     Icons.redeem_outlined,
-    'Раз в несколько минут пытается нажать картинку (например, «Собрать»). '
-        'Если её нет — пишет в лог и ждёт следующего раза.',
     [
       _image('собрать'),
-      const TemplateParam('minutes', 'Каждые, мин', ParamKind.number, '30'),
+      const TemplateParam('minutes', 'param.reward.minutes', ParamKind.number, '30'),
     ],
     (v) => '${_header('Собирать награду', 'Раз в ${v['minutes']} мин нажимает «${v['image']}».')}\n'
         'repeat {\n'
@@ -216,14 +189,10 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'while_visible',
-    'Кликать, пока видна картинка',
-    'Например, пока не кончатся предметы',
     Icons.repeat,
-    'Нажимает картинку снова и снова, пока она есть на экране. Когда пропадёт — '
-        'скрипт закончится.',
     [
       _image('предмет'),
-      const TemplateParam('pause', 'Пауза между нажатиями, мс', ParamKind.number, '500'),
+      const TemplateParam('pause', 'param.while_visible.pause', ParamKind.number, '500'),
     ],
     (v) => '${_header('Кликать, пока видна картинка', 'Нажимает «${v['image']}», пока она на экране.')}\n'
         'count = 0\n'
@@ -235,16 +204,11 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'wait_text',
-    'Дождаться надписи и нажать',
-    'Текст на экране → клик',
     Icons.text_fields,
-    'Ждёт, пока в области экрана появится нужный текст (например, «Готово»), '
-        'и нажимает в указанную точку.',
     const [
       _region,
-      TemplateParam('text', 'Текст', ParamKind.text, 'Готово',
-          help: 'Достаточно части слова; регистр не важен'),
-      TemplateParam('timeout', 'Ждать не дольше, мин', ParamKind.number, '10'),
+      TemplateParam('text', 'param.wait_text.text', ParamKind.text, 'Готово'),
+      TemplateParam('timeout', 'param.wait_text.timeout', ParamKind.number, '10'),
       _point,
     ],
     (v) => '${_header('Дождаться надписи и нажать', 'Ждёт «${v['text']}» и нажимает в ${v['point']}.')}\n'
@@ -257,16 +221,11 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'pixel',
-    'Ждать цвет и нажать клавишу',
-    'Индикатор загорелся → действие',
     Icons.colorize_outlined,
-    'Следит за одной точкой экрана. Когда она становится нужного цвета '
-        '(полоска заполнилась, индикатор позеленел), нажимает клавишу. '
-        'Точку и цвет покажет F6 в редакторе.',
     const [
       _point,
-      TemplateParam('color', 'Цвет', ParamKind.color, '#00FF00'),
-      TemplateParam('key', 'Клавиша', ParamKind.key, 'space'),
+      TemplateParam('color', 'param.pixel.color', ParamKind.color, '#00FF00'),
+      TemplateParam('key', 'param.pixel.key', ParamKind.key, 'space'),
     ],
     (v) => '${_header('Ждать цвет и нажать клавишу', 'Когда ${v['point']} станет ${_color(v['color']!)}, нажимает ${v['key']}.')}\n'
         'repeat {\n'
@@ -282,14 +241,10 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'number',
-    'Фармить, пока число меньше N',
-    'Читает счётчик на экране',
     Icons.trending_up,
-    'Читает число в области экрана (золото, опыт, счётчик) и нажимает картинку, '
-        'пока число не дойдёт до нужного.',
     [
       _region,
-      const TemplateParam('limit', 'Остановиться на', ParamKind.number, '1000'),
+      const TemplateParam('limit', 'param.number.limit', ParamKind.number, '1000'),
       _image('собрать'),
     ],
     (v) => '${_header('Фармить, пока число меньше ${v['limit']}', 'Число читается в области ${v['region']}.')}\n'
@@ -308,14 +263,10 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'repeat',
-    'Повторить действия N раз',
-    'Цикл для записанных действий',
     Icons.loop,
-    'Заготовка цикла: запишите свои действия (кнопка «Запись», F9) и '
-        'перенесите строки внутрь фигурных скобок.',
     const [
-      TemplateParam('count', 'Сколько раз', ParamKind.number, '10'),
-      TemplateParam('pause', 'Пауза после каждого раза, с', ParamKind.number, '2'),
+      TemplateParam('count', 'param.repeat.count', ParamKind.number, '10'),
+      TemplateParam('pause', 'param.repeat.pause', ParamKind.number, '2'),
     ],
     (v) => '${_header('Повторить действия', 'Повторяет действия ${v['count']} раз.')}\n'
         'repeat (${num.parse(_num(v['count']!)).round()}) {\n'
@@ -327,21 +278,12 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'ai_message',
-    'Сообщение из файла',
-    'Нейросеть пишет файл — скрипт отправляет',
     Icons.smart_toy_outlined,
-    'Ждёт задание в JSON-файле (его пишет нейросеть или вы), вставляет текст в поле ввода '
-        'чата и отправляет; может дождаться нужного времени. Подробно — справка '
-        '«Сообщения от нейросети».',
     const [
-      TemplateParam('window', 'Окно чата (процесс)', ParamKind.text, 'chrome.exe',
-          help: 'Имя процесса окна, куда писать: chrome.exe, msedge.exe, claude.exe, telegram.exe …'),
-      TemplateParam('point', 'Поле ввода (x, y от окна)', ParamKind.point, '50%, 92%',
-          help: 'Инструменты → «от окна» → «Взять координаты кликом» — щёлкните по полю ввода'),
-      TemplateParam('file', 'Файл задания', ParamKind.text, 'задание.json',
-          help: 'В папке files (или полный путь). В нём: {"prompt": "текст", "time": "05:00", "ready": true}'),
-      TemplateParam('send', 'Клавиша «Отправить»', ParamKind.key, 'enter',
-          help: 'Обычно enter; в некоторых чатах ctrl+enter'),
+      TemplateParam('window', 'param.ai_message.window', ParamKind.text, 'chrome.exe'),
+      TemplateParam('point', 'param.ai_message.point', ParamKind.point, '50%, 92%'),
+      TemplateParam('file', 'param.ai_message.file', ParamKind.text, 'задание.json'),
+      TemplateParam('send', 'param.ai_message.send', ParamKind.key, 'enter'),
     ],
     (v) => '${_header('Сообщение из файла', 'Ждёт задание в ${v['file']}, вставляет текст в ${v['window']} и отправляет.\n'
             'Файл: {"prompt": "текст", "time": "05:00", "ready": true}; time — необязательно.')}\n'
@@ -362,15 +304,9 @@ final scriptTemplates = <ScriptTemplate>[
   ),
   ScriptTemplate(
     'library',
-    'Библиотека функций',
-    'Общие действия для нескольких скриптов',
     Icons.extension_outlined,
-    'Скрипт с функциями, которые подключаются в другие скрипты строкой use("Имя"). '
-        'Исправили функцию здесь — исправилось во всех скриптах. Код внизу — проверка: '
-        'при use он не выполняется, а сам по себе скрипт его запустит.',
     const [
-      TemplateParam('key', 'Клавиша атаки (для примера)', ParamKind.key, '1',
-          help: 'Пример функции нажимает её — замените на свои действия'),
+      TemplateParam('key', 'param.library.key', ParamKind.key, '1'),
     ],
     (v) => '// Библиотека функций. В другом скрипте подключите её строкой:\n'
         '//     use("имя этого скрипта")\n'

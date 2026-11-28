@@ -12,6 +12,8 @@ extension AppControllerPick on AppController {
   void startPick(
       [String mode = 'point', void Function(List<String> values, String color)? done, int line = 0]) {
     if (busy) return;
+    // A new pick replaces a form's pending one: the form gets "cancelled".
+    _finishRegionPick(null);
     picking = true;
     pickMode = mode;
     pickCorner = null;
@@ -39,6 +41,38 @@ extension AppControllerPick on AppController {
 
   bool get _isRegionPick => pickMode == 'region' || pickMode == 'image';
 
+  /// A rectangle for a form (the "New script" wizard), in screen pixels
+  /// whatever "from window" in the Tools says: the result goes straight
+  /// back to the caller, not to the clipboard or the "Pictures" page.
+  /// The program's window gets out of the way (the mini panel with the
+  /// cancel button) also without the stop frame. Null — cancelled (Esc,
+  /// right button over the stop frame, the cancel button), too small, or
+  /// the pick could not start (a script is running).
+  Future<Rect4?> pickScreenRegion() {
+    if (busy) return Future.value(null);
+    final result = Completer<Rect4?>();
+    _pictureToReplace = null;
+    final shrink = !settings.pickFreeze && !compact && backend.isMainVisible() && !backend.isMainMinimized();
+    startPick('region');
+    if (!picking) {
+      result.complete(null);
+      return result.future;
+    }
+    if (shrink) {
+      setCompact(true);
+      _pickCompacted = compact;
+    }
+    _regionResult = result;
+    return result.future;
+  }
+
+  /// Gives a form waiting in [pickScreenRegion] its result (null — none).
+  void _finishRegionPick(Rect4? r) {
+    final c = _regionResult;
+    _regionResult = null;
+    if (c != null && !c.isCompleted) c.complete(r);
+  }
+
   /// What the pipette copies: the colour and the point in pixels and in
   /// percent — ready for a script or a chat with a neural network.
   static String colorPickText(CursorInfo c) =>
@@ -55,30 +89,19 @@ extension AppControllerPick on AppController {
     backend.hideFrame();
     _endFreeze();
     _restoreAfterPick();
+    _finishRegionPick(null);
     _changed();
   }
 
   /// What the user has to do now (banner and mini panel).
   String get pickHint {
-    final frozen = pickFrozen;
-    if (!_isRegionPick) {
-      final what = pickMode == 'color' ? 'нужный цвет' : 'нужное место';
-      return frozen
-          ? 'Экран заморожен — кликните на $what, клик никуда не попадёт'
-          : 'Кликните на $what';
-    }
-    if (frozen) {
-      return pickCorner == null
-          ? 'Обведите область мышью (или Ctrl в левом верхнем углу)'
-          : 'Отпустите в правом нижнем углу (или кликните / Ctrl там)';
-    }
-    return pickCorner == null
-        ? 'Наведите курсор на ЛЕВЫЙ ВЕРХНИЙ угол области и нажмите Ctrl'
-        : 'Теперь на ПРАВЫЙ НИЖНИЙ угол — и снова Ctrl';
+    final frozen = pickFrozen ? 'frozen' : 'live';
+    if (!_isRegionPick) return tr('pick.${pickMode == 'color' ? 'color' : 'point'}.$frozen');
+    return tr('pick.region.$frozen.${pickCorner == null ? 'first' : 'second'}');
   }
 
   /// How to cancel (added to the hint).
-  String get pickCancelHint => pickFrozen ? 'Esc или правая кнопка — отмена' : 'Esc — отмена';
+  String get pickCancelHint => tr(pickFrozen ? 'pick.cancel.frozen' : 'pick.cancel.live');
 
   // ---- stop frame ----
 
@@ -213,7 +236,9 @@ extension AppControllerPick on AppController {
       _pickCompacted = false;
       if (compact) setCompact(false);
       backend.activateSelf();
-      notify('Точка взята', '${a.where}: ${c.x - a.x}, ${c.y - a.y} px   ·   цвет ${c.hex}', level: 'ok');
+      notify(tr('pick.toast.pointTaken'),
+          tr('pick.toast.pointTaken.body', {'where': a.where, 'x': c.x - a.x, 'y': c.y - a.y, 'color': c.hex}),
+          level: 'ok');
       _changed();
       return;
     }
@@ -222,21 +247,29 @@ extension AppControllerPick on AppController {
     if (pickMode == 'color') {
       final text = AppControllerPick.colorPickText(c);
       Clipboard.setData(ClipboardData(text: text));
-      notify('Цвет и точка скопированы', text, level: 'ok');
+      notify(tr('pick.toast.colorCopied'), text, level: 'ok');
       return;
     }
     final inWindow = settings.pickFromWindow ? windowPickText(c) : null;
     if (inWindow != null) {
       Clipboard.setData(ClipboardData(text: inWindow.code));
-      notify('Скопировано: клик в окне', '${inWindow.code}\n${inWindow.where}   ·   цвет ${c.hex}',
+      notify(tr('pick.toast.windowClick'),
+          tr('pick.toast.windowClick.body', {'code': inWindow.code, 'where': inWindow.where, 'color': c.hex}),
           level: 'ok');
       return;
     }
     final text = formatCoords(c);
     Clipboard.setData(ClipboardData(text: text));
     notify(
-        'Координаты скопированы',
-        '$text\n${c.x}, ${c.y} px   ·   ${c.px.toStringAsFixed(2)}%, ${c.py.toStringAsFixed(2)}%   ·   цвет ${c.hex}',
+        tr('pick.toast.coordsCopied'),
+        tr('pick.toast.coordsCopied.body', {
+          'text': text,
+          'x': c.x,
+          'y': c.y,
+          'px': c.px.toStringAsFixed(2),
+          'py': c.py.toStringAsFixed(2),
+          'color': c.hex,
+        }),
         level: 'ok');
   }
 
@@ -281,7 +314,19 @@ extension AppControllerPick on AppController {
       _pickDone = null;
       _endFreeze();
       _restoreAfterPick();
-      notify('Область слишком маленькая', 'Отметьте два разных угла', level: 'warn');
+      _finishRegionPick(null);
+      notify(tr('pick.toast.tooSmall'), tr('pick.toast.tooSmall.body'), level: 'warn');
+      return;
+    }
+    if (_regionResult != null) {
+      // A form waits for it: no picture, no clipboard, no page change.
+      _endFreeze();
+      _pickCompacted = false;
+      _pickDone = null;
+      if (compact) setCompact(false);
+      backend.activateSelf();
+      _finishRegionPick((x: x, y: y, w: w, h: h));
+      _changed();
       return;
     }
     // The picture is what the user saw: the stop frame, or the screen taken
@@ -318,10 +363,18 @@ extension AppControllerPick on AppController {
 
   /// "x, y, w, h" in the format chosen in the settings (pixels or percent).
   String formatRegion(int x, int y, int w, int h) {
-    if (!settings.recPercent) return '$x, $y, $w, $h';
     final s = backend.screenSize();
+    return AppControllerPick.regionText(x, y, w, h,
+        percent: settings.recPercent, screenW: s.w, screenH: s.h);
+  }
+
+  /// "x, y, w, h" of a screen rectangle: pixels, or percent of the screen
+  /// (pixels when the screen size is unknown).
+  static String regionText(int x, int y, int w, int h,
+      {required bool percent, required int screenW, required int screenH}) {
+    if (!percent || screenW <= 0 || screenH <= 0) return '$x, $y, $w, $h';
     String pc(int v, int total) => '${(v * 100 / total).toStringAsFixed(2)}%';
-    return '${pc(x, s.w)}, ${pc(y, s.h)}, ${pc(w, s.w)}, ${pc(h, s.h)}';
+    return '${pc(x, screenW)}, ${pc(y, screenH)}, ${pc(w, screenW)}, ${pc(h, screenH)}';
   }
 
   /// "x, y" of a screen point in the format of the settings.
@@ -363,7 +416,7 @@ extension AppControllerPick on AppController {
         .replaceAll('"', r'\"');
     return (
       code: 'with_window("$sel") { click($coords) }',
-      where: 'в окне "${under.title}": $rx, $ry px',
+      where: tr('pick.where.windowPoint', {'title': under.title, 'x': rx, 'y': ry}),
     );
   }
 
@@ -373,14 +426,14 @@ extension AppControllerPick on AppController {
   ({int x, int y, String where, String Function(int) fx, String Function(int) fy}) _pickArea(
       int px, int py) {
     var ox = 0, oy = 0, w = 0, h = 0;
-    var where = 'на экране';
+    var where = tr('pick.where.screen');
     final lines = editor.text.split('\n');
     final bound = _pickLine > 1 ? bindingAt(lines.take(_pickLine - 1).join('\n')) : null;
     final under = bound == null ? null : backend.windowAt(px, py);
     final area = under != null && under.matches(bound!) ? backend.clientRect(under.handle) : null;
     if (area != null && area.w > 0 && area.h > 0) {
       (ox, oy, w, h) = (area.x, area.y, area.w, area.h);
-      where = 'в окне "${under!.title}"';
+      where = tr('pick.where.window', {'title': under!.title});
     } else {
       final s = backend.screenSize();
       (w, h) = (s.w, s.h);

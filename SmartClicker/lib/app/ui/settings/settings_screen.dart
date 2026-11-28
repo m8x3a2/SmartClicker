@@ -15,6 +15,8 @@ import 'window_shortcuts.dart';
 import 'access_card.dart';
 import 'data_folder.dart';
 import 'backup_dialogs.dart';
+import 'language_card.dart';
+import '../../l10n/l10n.dart';
 
 class SettingsPage extends StatelessWidget {
   final AppController app;
@@ -277,6 +279,14 @@ class SettingsPage extends StatelessWidget {
     ]);
   }
 
+  /// Settings → Language: not in any reset group (a reset keeps the
+  /// language the user reads).
+  Widget _languageCard(BuildContext context) => _card(context, tr('language.card'), 'language', [
+        _row(tr('language.row'), LanguagePicker(app: app), hint: languageHint(app)),
+        _row(tr('language.file'), Flexible(child: TranslationButtons(app: app)),
+            hint: tr('language.file.hint')),
+      ]);
+
   Widget _bool(bool value, void Function(bool) set) => Switch(
         value: value,
         onChanged: (v) {
@@ -317,6 +327,7 @@ class SettingsPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 0, 28, 24),
                 children: [
                   AccessCard(app: app),
+                  _languageCard(context),
                   _card(context, 'Общее', 'general', [
                     _row('Формат координат', coordFormatControl(app),
                         hint: 'В каком виде координаты пишутся при записи, вставке точки (F6) и копировании. '

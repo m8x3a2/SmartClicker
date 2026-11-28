@@ -37,7 +37,7 @@ lib/
                  text_match (нестрогое сравнение текста: similar, errors:)
     blocks/      конструктор блоков: blocks (код ↔ блоки), expr, catalog (подписи-фразы; «как код» строится в app/ui/blocks/render — codePieces, say)
     recorder/    запись действий в код
-    storage/     app_paths, data_location (где папка с данными, перенос), settings,
+    storage/     app_paths, data_location (где папка с данными, перенос), settings (+ language — язык интерфейса),
                  script_store, schedule_task, example_scripts, check_scripts, zip,
                  backup (резервная копия всего, восстановление, сброс),
                  share_pack («Поделиться»: архив скрипта, импорт, опасные команды),
@@ -69,11 +69,15 @@ lib/
     state/        AppController: app_controller.dart (поля, создание) +
                   controller_*.dart — действия по темам (scripts, settings, debug,
                   notify, run, autorun, window, files, reports, record, hotkeys, ask, batch,
-                  backup, safety — безопасный режим и задержка автоматики, watch — скрипты,
+                  backup, safety — безопасный режим и задержка автоматики, language — язык интерфейса, watch — скрипты,
                   изменённые снаружи, requests — --run / --stop и state.json…); edit_history.dart — Ctrl+Z / Ctrl+Y своего скрипта;
                   script_stats.dart — статистика скриптов по истории запусков;
                   history_filter.dart — фильтры и сортировка истории запусков
     services/     ocr_install (загрузка моделей по кнопке)
+    l10n/         тексты интерфейса по ключам: l10n.dart (tr('ключ', {'имя': …}), текущий язык),
+                  catalog.dart + catalog_*.dart (по файлу на область: русский, английский и
+                  «где используется» для переводчика), translation_file.dart (английский
+                  JSON-образец «Выгрузить перевод», проверка «Загрузить перевод»)
     help/         тексты справки, по файлу на раздел (help_texts.dart — общий экспорт; ocr_guide — распознавание текста); help_items — пункты для копирования одним нажатием
     (ui/vision/picture_actions.dart — окна «где используется», переименование, удаление картинки)
     templates/    шаблоны окна «Новый скрипт»
@@ -103,7 +107,12 @@ tool/   проверки на настоящей Windows (dart run tool/smoke*.d
     а методы с именем, как у функций из импортов, — через `this.` (`this.sleep(…)`);
   - `setState` / `notifyListeners` из расширений вызываются через обёртки `_setState` / `_changed`.
 - Никаких Flutter-плагинов с нативным кодом: Windows вызывается через `dart:ffi`.
-- Тексты интерфейса пока прямо в коде; вынос в `app/l10n/` и перевод — последним этапом, когда интерфейс перестанет меняться.
+- Тексты интерфейса — через `tr('область.ключ')` из `app/l10n/`. Ключи стабильные: не переименовывать без нужды
+  (на них ссылаются загруженные переводы пользователей). Подстановки — `{имя}`, одинаковые в русском и английском.
+  Не переводятся: синтаксис ClickScript и имена его функций, ключи JSON настроек, форматы файлов, код,
+  который генерируют шаблоны. Перенос ещё не закончен: часть экранов пока с русскими строками прямо в коде.
+- Справка и промпт для ИИ — длинные тексты: при переводе — отдельные файлы на язык рядом с русскими
+  (`app/help/en/…`), выбор по `L10n.code`, без перевода — русский текст.
 
 ## Как добавить…
 
@@ -111,4 +120,6 @@ tool/   проверки на настоящей Windows (dart run tool/smoke*.d
 - **команду с блоком** (`with_window("окно") { … }`): имя — в `scopedCalls` (`core/lang/ast.dart`), функция движка возвращает `ScopeExit` (что вернуть после блока), подсказка — шаблоном (`snippet`), блок конструктора — свой вид (`BK.withWin`).
 - **настройку:** поле в `core/storage/settings.dart` (+ `fromJson`/`toJson` и группа в `settingsGroups`) → строка на `app/ui/settings/settings_screen.dart`.
 - **раздел справки:** файл в `app/help/` + экспорт в `help_texts.dart` + строка в `helpSections` (`app/ui/help/help_screen.dart`).
-- **шаблон скрипта:** запись в `app/templates/script_templates.dart` (тест проверит его код).
+- **шаблон скрипта:** запись в `app/templates/script_templates.dart` + название, описание и подписи полей в `app/l10n/catalog_templates.dart` (тест проверит код и тексты).
+- **строку интерфейса:** ключ в нужном `app/l10n/catalog_*.dart` — `Msg('русский', 'English', 'где показывается')` → `tr('ключ')` в коде. Тест проверит, что есть оба языка, пояснение и одинаковые подстановки.
+- **язык:** встроенный — колонка в `Msg` и строка в `builtinLanguages`; свой язык пользователь загружает сам (Настройки → «Язык»), файл ложится в `languages/` папки с данными.

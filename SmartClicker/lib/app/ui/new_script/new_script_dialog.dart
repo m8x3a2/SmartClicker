@@ -1,78 +1,129 @@
 // The "New script" dialog: empty script or a template with its fields.
+// "Select region" closes the dialog for the pick and opens it again with the
+// same fields (new_script_draft.dart).
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../platform/backend.dart' show Rect4;
+import '../../l10n/l10n.dart';
 import '../../state/app_controller.dart';
 import '../../templates/script_templates.dart';
 import '../editor/code_editor.dart';
+import 'new_script_draft.dart';
 
 const _muted = Color(0xFF8B92A1);
 
+/// A wizard closed for "Select region" and waiting for the rectangle.
+class _PickWait {
+  final done = Completer<void>();
+  bool cancelled = false;
+}
+
+_PickWait? _waiting;
+
 /// "New script": pick a template, fill in its blanks, see the code.
 Future<void> showNewScript(BuildContext context, AppController app,
-    {String where = ''}) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => _NewScriptDialog(app: app, where: where),
-  );
+    {String where = ''}) async {
+  // The wizard is already open, only hidden for a region: cancel the pick,
+  // it comes back with its fields.
+  final waiting = _waiting;
+  if (waiting != null) {
+    waiting.cancelled = true;
+    app.cancelPick();
+    return waiting.done.future;
+  }
+  final nav = Navigator.of(context, rootNavigator: true);
+  final draft = NewScriptDraft();
+  try {
+    while (nav.mounted) {
+      final ctx = nav.context;
+      if (!ctx.mounted) break;
+      final route = DialogRoute<RegionPickRequest>(
+        context: ctx,
+        // Keep the editor and its popup semantics inside this route as the
+        // wizard closes for capture and opens again.
+        builder: (_) => Overlay.wrap(
+          clipBehavior: Clip.none,
+          child: _NewScriptDialog(app: app, where: where, draft: draft),
+        ),
+      );
+      final request = await nav.push(route);
+      if (request == null) {
+        await route.completed;
+        break; // created or closed
+      }
+      final wait = _waiting = _PickWait();
+      Rect4? rect;
+      try {
+        await route.completed;
+        if (!wait.cancelled && nav.mounted) rect = await app.pickScreenRegion();
+      } finally {
+        _waiting = null;
+        wait.done.complete();
+      }
+      if (rect != null) {
+        draft.applyRegion(request, app.formatRegion(rect.x, rect.y, rect.w, rect.h));
+      }
+      // Another pick may have replaced ours: the wizard comes back after it.
+      while (app.picking && nav.mounted) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (app.compact) app.setCompact(false);
+    }
+  } finally {
+    draft.dispose();
+  }
 }
 
 class _NewScriptDialog extends StatefulWidget {
   final AppController app;
   final String where;
-  const _NewScriptDialog({required this.app, required this.where});
+  final NewScriptDraft draft;
+  const _NewScriptDialog({required this.app, required this.where, required this.draft});
 
   @override
   State<_NewScriptDialog> createState() => _NewScriptDialogState();
 }
 
 class _NewScriptDialogState extends State<_NewScriptDialog> {
-  int _index = 0;
-  final _name = TextEditingController();
-  final Map<String, TextEditingController> _fields = {};
   final _code = CodeController();
   final _noLine = ValueNotifier<int>(0);
-  String? _nameError;
   late final List<String> _pictures = widget.app.pictureNames();
 
-  ScriptTemplate get _t => scriptTemplates[_index];
+  NewScriptDraft get _d => widget.draft;
+  int get _index => _d.index;
+  TextEditingController get _name => _d.name;
+  Map<String, TextEditingController> get _fields => _d.fields;
+
+  ScriptTemplate get _t => _d.template;
 
   @override
   void initState() {
     super.initState();
-    _select(0);
+    _update();
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    for (final c in _fields.values) {
-      c.dispose();
-    }
     _code.dispose();
     _noLine.dispose();
     super.dispose();
   }
 
   void _select(int i) {
-    _index = i;
-    for (final c in _fields.values) {
-      c.dispose();
-    }
-    _fields
-      ..clear()
-      ..addAll({
-        for (final p in _t.params) p.id: TextEditingController(text: p.initial)
-      });
-    _name.text = _t.id == 'empty' ? '' : _t.title;
-    _nameError = null;
+    _d.select(i);
     _update();
   }
 
-  Map<String, String> get _values =>
-      {for (final e in _fields.entries) e.key: e.value.text};
+  Map<String, String> get _values => _d.values;
+
+  /// "Select region": the dialog closes, the screen is free for the pick;
+  /// the same dialog comes back with the coordinates in the field.
+  void _pickRegion(TemplateParam p) =>
+      Navigator.pop(context, RegionPickRequest(_t.id, p.id));
 
   void _update() {
     final bad = _t.validate(_values);
@@ -88,7 +139,7 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
     }
     final err = widget.app.create(_name.text, source: source);
     if (err != null) {
-      setState(() => _nameError = err);
+      setState(() => _d.nameError = err);
     } else {
       Navigator.pop(context);
     }
@@ -121,7 +172,7 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
     Widget? suffix;
     if (p.kind == ParamKind.image && _pictures.isNotEmpty) {
       suffix = PopupMenuButton<String>(
-        tooltip: 'Выбрать из сохранённых',
+        tooltip: tr('newScript.fromSaved'),
         icon: const Icon(Icons.arrow_drop_down),
         onSelected: (v) {
           c.text = v;
@@ -136,7 +187,7 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
         p.kind == ParamKind.region ||
         p.kind == ParamKind.image ||
         p.kind == ParamKind.text;
-    return SizedBox(
+    final field = SizedBox(
       width: wide ? 300 : 240,
       child: TextField(
         controller: c,
@@ -152,6 +203,33 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
         ),
       ),
     );
+    if (p.kind != ParamKind.region) return field;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        field,
+        const SizedBox(width: 8),
+        ListenableBuilder(
+          listenable: widget.app,
+          builder: (_, _) {
+            final app = widget.app;
+            final format = tr(app.settings.recPercent ? 'common.coords.percent' : 'common.coords.pixels');
+            return Tooltip(
+              message: app.busy
+                  ? tr('newScript.pickRegion.busy')
+                  : tr('newScript.pickRegion.tip', {'format': format}),
+              child: OutlinedButton.icon(
+                key: const ValueKey('pick-region'),
+                onPressed: app.busy || app.picking ? null : () => _pickRegion(p),
+                icon: const Icon(Icons.crop_free, size: 18),
+                label: Text(tr('newScript.pickRegion')),
+              ),
+            );
+          },
+        ),
+      ],
+    );
   }
 
   static final _picture = RegExp(r'^картинки "([^"]*)" нет');
@@ -160,12 +238,12 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
   Widget _issues() {
     final bad = _t.validate(_values);
     if (bad.isNotEmpty) {
-      return const Text('Исправьте поля, отмеченные красным',
-          style: TextStyle(color: Color(0xFFFF7B72)));
+      return Text(tr('newScript.fixFields'),
+          style: const TextStyle(color: Color(0xFFFF7B72)));
     }
     final issues = widget.app.checkSource(_code.text);
     if (issues.isEmpty) {
-      return const Text('✔ Проверка: ошибок нет', style: TextStyle(color: Color(0xFF4CC38A)));
+      return Text(tr('newScript.checkOk'), style: const TextStyle(color: Color(0xFF4CC38A)));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,8 +251,7 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
         for (final i in issues.take(3))
           Text(
             _picture.hasMatch(i.message)
-                ? '• Картинки «${_picture.firstMatch(i.message)![1]}» пока нет — '
-                    'вырежьте её до запуска: Инструменты → Выделить область'
+                ? tr('newScript.missingPicture', {'name': _picture.firstMatch(i.message)![1]})
                 : '• $i',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -205,8 +282,8 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
             DropdownButtonFormField<int>(
               initialValue: _index,
               isExpanded: true,
-              decoration: const InputDecoration(
-                  labelText: 'Шаблон', border: OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(
+                  labelText: tr('newScript.template'), border: const OutlineInputBorder(), isDense: true),
               items: [
                 for (var i = 0; i < scriptTemplates.length; i++)
                   DropdownMenuItem(value: i, child: Text(scriptTemplates[i].title)),
@@ -228,10 +305,10 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
                   controller: _name,
                   autofocus: true,
                   onSubmitted: (_) => _create(),
-                  onChanged: (_) => setState(() => _nameError = null),
+                  onChanged: (_) => setState(() => _d.nameError = null),
                   decoration: InputDecoration(
-                    labelText: 'Имя скрипта${widget.where}',
-                    errorText: _nameError,
+                    labelText: tr('newScript.name', {'where': widget.where}),
+                    errorText: _d.nameError,
                     isDense: true,
                     border: const OutlineInputBorder(),
                   ),
@@ -271,10 +348,10 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 20, 24, 12),
-              child: Text('Новый скрипт',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+              child: Text(tr('newScript.title'),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             ),
             Expanded(
               child: narrow
@@ -292,18 +369,17 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text(
-                        'Код можно поменять после создания. Наведите мышь на имя картинки — увидите её',
-                        style: TextStyle(color: _muted, fontSize: 12)),
+                  Expanded(
+                    child: Text(tr('newScript.footer'),
+                        style: const TextStyle(color: _muted, fontSize: 12)),
                   ),
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Отмена')),
+                      child: Text(tr('common.cancel'))),
                   const SizedBox(width: 8),
                   FilledButton(
                       onPressed: bad.isEmpty ? _create : null,
-                      child: const Text('Создать')),
+                      child: Text(tr('newScript.create'))),
                 ],
               ),
             ),

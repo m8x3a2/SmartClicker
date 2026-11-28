@@ -1,8 +1,10 @@
-// Mini panel over all windows: coordinates, colour, run/pause/stop, record.
+// Mini panel over all windows: coordinates, colour, region, run/pause/stop,
+// record.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/app_controller.dart';
 import '../../../core/storage/storage.dart';
 import '../../../platform/backend.dart';
@@ -66,11 +68,10 @@ class _MiniPanelState extends State<MiniPanel> {
     final key = k.isEmpty ? '' : ' ($k)';
     return Tooltip(
       message: app.runGhostOnce
-          ? 'Призрак на одно действие: следующий клик скрипта не нажмётся'
+          ? tr('mini.ghost.once')
           : on
-              ? 'Призрак включён: клики скрипта не нажимаются. Выключить$key'
-              : 'Призрак$key: клики и клавиши скрипта только показываются, не нажимаются.\n'
-                  'Shift + щелчок${k.isEmpty ? '' : ' (Shift+$k)'} — только на одно следующее действие',
+              ? tr('mini.ghost.on', {'key': key})
+              : tr('mini.ghost.off', {'key': key, 'shift': k.isEmpty ? '' : ' (Shift+$k)'}),
       child: InkWell(
         borderRadius: BorderRadius.circular(17),
         onTap: () => HardwareKeyboard.instance.isShiftPressed ? app.setRunGhostOnce() : app.setRunGhost(!app.runGhost),
@@ -99,48 +100,48 @@ class _MiniPanelState extends State<MiniPanel> {
     return [
       ...switch (app.state) {
         RunState.idle => [
-            _btn(Icons.play_arrow, 'Запустить скрипт',
+            _btn(Icons.play_arrow, tr('mini.run'),
                 app.current == null ? null : app.runFromPanel,
                 color: green),
-            _btn(Icons.quiz_outlined, 'Запуск с вопросами: изменить ответы ask и запустить',
+            _btn(Icons.quiz_outlined, tr('mini.runAsk'),
                 app.current == null ? null : () => app.runWithQuestions(app.current!)),
-            _btn(Icons.fiber_manual_record, 'Запись действий ($rec)',
+            _btn(Icons.fiber_manual_record, tr('mini.record', {'key': rec}),
                 app.current == null ? null : app.toggleRecording,
                 color: red),
             if (app.picking)
-              _btn(Icons.close, 'Отменить выбор (Esc или правая кнопка мыши)', app.cancelPick,
+              _btn(Icons.close, tr('mini.pickCancel'), app.cancelPick,
                   color: red)
             else ...[
-              _btn(Icons.ads_click, 'Взять координаты кликом — в буфер обмена', app.startPick),
-              _btn(Icons.colorize_outlined, 'Взять цвет кликом — в буфер обмена цвет и точка (пиксели и проценты)',
-                  () => app.startPick('color')),
+              _btn(Icons.ads_click, tr('mini.pickPoint'), app.startPick),
+              _btn(Icons.colorize_outlined, tr('mini.pickColor'), () => app.startPick('color')),
+              _btn(Icons.crop_free, tr('mini.pickRegion'), () => app.startPick('region')),
             ],
           ],
         RunState.countdown => [
-            _btn(Icons.close, 'Отменить запуск ($stop)', app.stop),
+            _btn(Icons.close, tr('mini.cancelRun', {'key': stop}), app.stop),
           ],
         RunState.running => [
             _ghostBtn(),
-            _btn(Icons.pause, 'Пауза ($pause)', app.togglePause),
-            _btn(Icons.stop, 'Стоп ($stop)', app.stop, color: red),
+            _btn(Icons.pause, tr('mini.pause', {'key': pause}), app.togglePause),
+            _btn(Icons.stop, tr('mini.stop', {'key': stop}), app.stop, color: red),
           ],
         RunState.paused => [
             _ghostBtn(),
-            _btn(Icons.play_arrow, 'Продолжить ($pause)', app.togglePause,
+            _btn(Icons.play_arrow, tr('mini.resume', {'key': pause}), app.togglePause,
                 color: green),
-            _btn(Icons.skip_next, 'Шаг: выполнить одну строку', app.step),
-            _btn(Icons.stop, 'Стоп ($stop)', app.stop, color: red),
+            _btn(Icons.skip_next, tr('mini.step'), app.step),
+            _btn(Icons.stop, tr('mini.stop', {'key': stop}), app.stop, color: red),
           ],
         RunState.recCountdown => [
-            _btn(Icons.close, 'Отменить запись', app.toggleRecording),
+            _btn(Icons.close, tr('mini.cancelRecord'), app.toggleRecording),
           ],
         RunState.recording => [
-            _btn(Icons.stop, 'Остановить запись ($rec)', app.toggleRecording,
+            _btn(Icons.stop, tr('mini.stopRecord', {'key': rec}), app.toggleRecording,
                 color: red),
           ],
       },
       const SizedBox(width: 6),
-      _btn(Icons.open_in_full, 'Развернуть окно программы',
+      _btn(Icons.open_in_full, tr('mini.expand'),
           () => app.setCompact(false)),
     ];
   }
@@ -148,9 +149,9 @@ class _MiniPanelState extends State<MiniPanel> {
   (Color, String) _status(int line, int recMs) {
     final s = app.settings;
     final pause = s.pauseKey.toUpperCase(), stop = s.stopKey.toUpperCase();
-    final at = line > 0 ? ' · строка $line' : '';
-    final outside = '${app.runFromOutside ? '⤴ извне · ' : ''}'
-        '${app.runGhost ? '👻 призрак · ' : app.runGhostOnce ? '👻 одно действие · ' : ''}';
+    final at = line > 0 ? tr('mini.status.line', {'line': line}) : '';
+    final outside = '${app.runFromOutside ? tr('mini.status.outside') : ''}'
+        '${app.runGhost ? tr('mini.status.ghost') : app.runGhostOnce ? tr('mini.status.ghostOnce') : ''}';
     if (app.picking) {
       return (levelColor('info'), '${app.pickHint} · ${app.pickCancelHint}');
     }
@@ -162,28 +163,35 @@ class _MiniPanelState extends State<MiniPanel> {
     return switch (app.state) {
       RunState.recording => (
           const Color(0xFFE5484D),
-          '● Запись ${(recMs / 1000).toStringAsFixed(1)} с · остановить: ${s.recordKey.toUpperCase()}'
+          tr('mini.status.recording',
+              {'sec': (recMs / 1000).toStringAsFixed(1), 'key': s.recordKey.toUpperCase()})
         ),
       RunState.recCountdown => (
           const Color(0xFFE3A008),
-          'Запись начнётся через ${app.countdown} с'
+          tr('mini.status.recCountdown', {'sec': app.countdown})
         ),
       RunState.countdown => (
           const Color(0xFFE3A008),
-          'Старт через ${app.countdown} с · отмена: $stop'
+          tr('mini.status.countdown', {'sec': app.countdown, 'stop': stop})
         ),
       RunState.paused => (
           const Color(0xFFE3A008),
-          '$outside⏸ Пауза$at · продолжить: $pause · стоп: $stop'
+          tr('mini.status.paused', {'outside': outside, 'line': at, 'pause': pause, 'stop': stop})
         ),
       RunState.running => (
           const Color(0xFF3FB950),
-          '$outside▶ Выполняется${s.dryRun ? ' (тест)' : ''}$at · пауза: $pause · стоп: $stop'
+          tr('mini.status.running', {
+            'outside': outside,
+            'test': s.dryRun ? tr('mini.status.test') : '',
+            'line': at,
+            'pause': pause,
+            'stop': stop,
+          })
         ),
       RunState.idle => (
           _muted,
-          'Точка в скрипт: ${s.pickKey.toUpperCase()} · запись: ${s.recordKey.toUpperCase()}'
-              '${s.runKey.isEmpty ? '' : ' · запуск: ${s.runKey.toUpperCase()}'}'
+          tr('mini.status.idle', {'pick': s.pickKey.toUpperCase(), 'rec': s.recordKey.toUpperCase()}) +
+              (s.runKey.isEmpty ? '' : tr('mini.status.idleRun', {'key': s.runKey.toUpperCase()}))
         ),
     };
   }
@@ -208,9 +216,9 @@ class _MiniPanelState extends State<MiniPanel> {
               children: [
                 Row(
                   children: [
-                    const Tooltip(
-                      message: 'Перетащите панель за любое свободное место',
-                      child: MouseRegion(
+                    Tooltip(
+                      message: tr('mini.drag'),
+                      child: const MouseRegion(
                         cursor: SystemMouseCursors.move,
                         child: Icon(Icons.drag_indicator, size: 20, color: _muted),
                       ),
@@ -219,7 +227,7 @@ class _MiniPanelState extends State<MiniPanel> {
                     Expanded(
                       child: Text(
                         app.current == null
-                            ? 'Нет скрипта'
+                            ? tr('mini.noScript')
                             : ScriptStore.baseOf(app.current!),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -238,7 +246,7 @@ class _MiniPanelState extends State<MiniPanel> {
                     builder: (_, shown, cursorRow) => shown.isEmpty || app.state == RunState.idle
                         ? cursorRow!
                         : Tooltip(
-                            message: 'Значения из show("…", …) и переменные, отмеченные во вкладке «Переменные»',
+                            message: tr('mini.shown.tip'),
                             child: Text(
                               shown.entries.map((e) => '${e.key}: ${e.value}').join('  ·  '),
                               maxLines: 1,

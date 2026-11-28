@@ -41,6 +41,8 @@ import '../../core/storage/trash.dart';
 import '../../core/storage/script_versions.dart';
 import '../../core/storage/share_pack.dart';
 import '../../core/storage/zip.dart';
+import '../l10n/l10n.dart';
+import '../l10n/translation_file.dart';
 import 'click_map.dart';
 import 'edit_history.dart';
 
@@ -58,6 +60,7 @@ part 'controller_reports.dart';
 part 'controller_record.dart';
 part 'controller_hotkeys.dart';
 part 'controller_pick.dart';
+part 'controller_language.dart';
 part 'controller_landmarks.dart';
 part 'controller_startup.dart';
 part 'controller_corner.dart';
@@ -417,6 +420,7 @@ class AppController extends ChangeNotifier {
     if (scripts.isNotEmpty) open(scripts.first);
     _recorder = _newRecorder();
     _poll = Timer.periodic(const Duration(milliseconds: 25), (_) => _onPoll());
+    applyLanguage();
     _warnUnreachableData();
   }
 
@@ -664,6 +668,15 @@ class AppController extends ChangeNotifier {
   /// block: a `use_window` above it makes the coordinates window-relative.
   void Function(List<String> values, String color)? _pickDone;
   int _pickLine = 0;
+
+  /// The loaded translation in use (null — a built-in language).
+  TranslationFile? languageFile;
+
+  /// The list of languages of the settings (controller_language.dart).
+  List<LanguageOption>? _languages;
+
+  /// A form waits for a rectangle (see pickScreenRegion in controller_pick).
+  Completer<Rect4?>? _regionResult;
 
   /// Mouse buttons at the last poll of a pick; a region is being drawn
   /// with the mouse.

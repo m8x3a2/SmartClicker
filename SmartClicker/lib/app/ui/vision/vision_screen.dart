@@ -7,9 +7,12 @@ import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/app_controller.dart';
 import '../../services/ocr_install.dart';
+import '../../../core/engine/runtime.dart' show ScriptRuntime;
 import '../../../core/storage/storage.dart';
+import '../../../core/vision/area_color.dart';
 import '../../../core/vision/image.dart';
 import '../../../core/vision/paddle_ocr.dart';
 import '../../../core/vision/ocr.dart';
@@ -57,6 +60,7 @@ class _VisionState extends State<_Vision> {
   String? _sel; // _fresh, a saved picture name or null
   Bitmap? _bitmap;
   Uint8List? _png;
+  late final int? _captureAverage;
 
   /// Where the shown picture was cut from (screen px), if known.
   ({int x, int y, int w, int h})? _origin;
@@ -81,6 +85,8 @@ class _VisionState extends State<_Vision> {
   @override
   void initState() {
     super.initState();
+    final pixels = widget.capture?.image.bgra;
+    _captureAverage = pixels != null && pixels.length >= 4 ? areaColor(pixels) : null;
     app.picturesChanged.addListener(_onPicturesChanged);
     _reload();
     _select(widget.capture != null
@@ -460,6 +466,33 @@ class _VisionState extends State<_Vision> {
         ),
       );
 
+  Widget _averageColorRow(int rgb) {
+    final hex = ScriptRuntime.hex(rgb);
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: Color(0xFF000000 | rgb),
+            border: Border.all(color: Colors.white38),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        Text(tr('vision.averageColor'),
+            style: const TextStyle(color: _muted, fontSize: 12.5)),
+        Text(hex, style: codeStyle.copyWith(fontSize: 12.5)),
+        TextButton.icon(
+          icon: const Icon(Icons.copy, size: 16),
+          label: Text(tr('vision.copyColor')),
+          onPressed: () => _copy(hex, tr('vision.colorCopied')),
+        ),
+      ],
+    );
+  }
+
   /// same / region_diff for the picture [name] at the place it was cut from,
   /// and a line for a neural network: the name, the place and the size.
   List<Widget> _compareCommands(String name) {
@@ -486,6 +519,7 @@ class _VisionState extends State<_Vision> {
     final cap = widget.capture;
     final fresh = _isFresh;
     final img = _bitmap;
+    final average = fresh ? _captureAverage : null;
     final engine = app.settings.ocrEngine;
     final area = fresh ? app.formatRegion(cap!.x, cap.y, cap.w, cap.h) : '';
     final want = _want.text.trim().replaceAll('"', "'");
@@ -520,6 +554,7 @@ class _VisionState extends State<_Vision> {
                     : 'Сохранённая картинка, ${img.w} × ${img.h} px',
             style: const TextStyle(color: _muted, fontSize: 12.5),
           ),
+          if (average != null) _averageColorRow(average),
           _label(fresh ? 'СОХРАНИТЬ КАК ОБРАЗЕЦ ДЛЯ ПОИСКА' : 'ИМЯ КАРТИНКИ'),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,6 +700,8 @@ class _VisionState extends State<_Vision> {
               ],
               _cmd('read_text($area)', 'Весь текст области'),
               _cmd('read_number($area)', 'Число из области: счётчик, цена'),
+              if (average != null)
+                _cmd('avg_color($area)', tr('vision.averageColorCommand')),
               _cmd(area, 'Только координаты: x, y, ширина, высота'),
             ]),
           ],
