@@ -1,6 +1,6 @@
 # Builds the portable Windows x64 ZIP (unpack and run, no installer).
 # Windows is the only supported platform.
-# Tag "v1.2.0" -> tests, build and a GitHub Release with the ZIP attached.
+# Tag "v1.2.0" -> tests, build and a draft for final review before publication.
 # Manual run (Actions -> Release -> Run workflow) -> only a downloadable artifact.
 name: Release
 
@@ -52,13 +52,17 @@ jobs:
           --build-number=${{ github.run_number }}
           --dart-define=APP_VERSION=${{ env.APP_VERSION }}
 
+      - name: Include the Visual C++ runtime and test the packaged executable
+        run: ./tool/check_windows_bundle.ps1
+
       # The ZIP must carry the offline OCR (PaddleOCR + ONNX Runtime, copied by
       # windows/CMakeLists.txt to data/ocr) and nothing of a user: no userdata,
       # scripts, settings, logs, dumps or history.
       - name: Check bundle
         run: |
           $rel = 'build/windows/x64/runner/Release'
-          $need = @('smart_clicker.exe', 'flutter_windows.dll', 'data/app.so', 'data/icudtl.dat',
+          $need = @('msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll',
+                    'smart_clicker.exe', 'flutter_windows.dll', 'data/app.so', 'data/icudtl.dat',
                     'data/ocr/onnxruntime.dll', 'data/ocr/ch_PP-OCRv5_mobile_det.onnx',
                     'data/ocr/eslav_PP-OCRv5_rec_mobile_infer.onnx', 'data/ocr/ppocrv5_eslav_dict.txt',
                     'data/ocr/LICENSES.txt')
@@ -76,19 +80,23 @@ jobs:
       - name: Pack
         run: |
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "../$env:ZIP_NAME"
+          $hash = (Get-FileHash "../$env:ZIP_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $env:ZIP_NAME" | Set-Content "../$env:ZIP_NAME.sha256" -Encoding ascii
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ZIP_NAME }}
-          path: ${{ env.ZIP_NAME }}
+          path: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
           retention-days: 14
 
-      - name: GitHub Release
+      - name: Create a draft for final archive review
         if: github.ref_type == 'tag'
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create '${{ github.ref_name }}' "$env:ZIP_NAME"
+          gh release create '${{ github.ref_name }}' "$env:ZIP_NAME" "$env:ZIP_NAME.sha256"
           --title "SmartClicker ${{ env.APP_VERSION }}"
-          --generate-notes
+          --draft --generate-notes
