@@ -15,7 +15,7 @@ foreach ($dll in 'msvcp140.dll','msvcp140_1.dll','vcruntime140.dll','vcruntime14
 # Fail closed if a new build output or a local profile would enter the ZIP.
 # Review additions when changing the pinned Flutter SDK or dependencies.
 $allowed = @(
-    'smart_clicker.exe', 'flutter_windows.dll', 'native_assets.json',
+    'smart_clicker.exe', 'flutter_windows.dll',
     'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll',
     'data/app.so', 'data/icudtl.dat',
     'data/flutter_assets/AssetManifest.bin', 'data/flutter_assets/FontManifest.json',
@@ -27,6 +27,16 @@ $allowed = @(
     'data/ocr/eslav_PP-OCRv5_rec_mobile_infer.onnx', 'data/ocr/ppocrv5_eslav_dict.txt',
     'data/ocr/LICENSES.txt'
 )
+# Some incremental Flutter builds leave an empty native-assets manifest.
+# A clean build does not need it. Never accept extra keys or local paths.
+$manifest = Join-Path $root.Path 'native_assets.json'
+if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+    $content = Get-Content -LiteralPath $manifest -Raw
+    if ($content -cnotmatch '^\s*\{\s*"format-version"\s*:\s*\[\s*1\s*,\s*0\s*,\s*0\s*\]\s*,\s*"native-assets"\s*:\s*\{\s*\}\s*\}\s*$') {
+        throw 'Unexpected native_assets.json contents'
+    }
+    $allowed += 'native_assets.json'
+}
 $files = Get-ChildItem -LiteralPath $root.Path -Recurse -Force -File | ForEach-Object {
     $_.FullName.Substring($root.Path.Length + 1).Replace('\', '/')
 }

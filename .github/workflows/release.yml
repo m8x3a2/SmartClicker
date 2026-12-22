@@ -8,6 +8,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional version for a manually reviewed ZIP (x.y.z)'
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -30,9 +35,14 @@ jobs:
           cache: true
 
       - name: Version
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
         run: |
-          $ref = '${{ github.ref_name }}'
-          if ('${{ github.ref_type }}' -eq 'tag') { $v = $ref.TrimStart('v') }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          elseif ($env:MANUAL_VERSION) {
+            if ($env:MANUAL_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected x.y.z' }
+            $v = $env:MANUAL_VERSION
+          }
           else { $v = '0.0.0-dev.${{ github.run_number }}' }
           "APP_VERSION=$v" >> $env:GITHUB_ENV
           "ZIP_NAME=SmartClicker-$v-windows-x64.zip" >> $env:GITHUB_ENV
