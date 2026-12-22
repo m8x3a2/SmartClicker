@@ -9,11 +9,9 @@ extension AppControllerScripts on AppController {
   }
 
   /// Names of all scripts with unsaved changes.
-  List<String> get unsaved =>
-      [...buffers.keys, if (dirty && current != null) current!]..sort();
+  List<String> get unsaved => [...buffers.keys, if (dirty && current != null) current!]..sort();
 
-  bool isUnsaved(String name) =>
-      buffers.containsKey(name) || (name == current && dirty);
+  bool isUnsaved(String name) => buffers.containsKey(name) || (name == current && dirty);
 
   void _onEdit() {
     // the listener also fires when only the cursor moves (a jump to a line)
@@ -108,7 +106,7 @@ extension AppControllerScripts on AppController {
     if (err != null) return err;
     final clean = ScriptStore.sanitize(rawName);
     final name = selectedFolder.isEmpty ? clean : '$selectedFolder/$clean';
-    if (store.exists(name)) return 'Скрипт с таким именем уже есть';
+    if (store.exists(name)) return tr('scripts.aScriptWithThisName');
     store.write(name, source);
     _refresh();
     open(name);
@@ -174,16 +172,24 @@ extension AppControllerScripts on AppController {
   /// the file.
   String _visibleText(String s) => s == current ? editor.text : (buffers[s] ?? store.read(s));
 
-  void _applyRunScriptFixes(List<RunScriptFix> chosen, Map<String, String> renames,
-      List<String> before, List<String> after) {
+  void _applyRunScriptFixes(
+    List<RunScriptFix> chosen,
+    Map<String, String> renames,
+    List<String> before,
+    List<String> after,
+  ) {
     final changed = <String>[];
     for (final s in {for (final f in chosen) f.script}) {
       final mine = chosen.where((f) => f.script == s);
       final lines = {for (final f in mine) f.change.line};
       final names = {for (final f in mine) f.change.from};
-      ({String text, List<ScriptRefChange> changes}) fix(String text, {bool byLine = true}) =>
-          fixScriptRefs(text, renames, before, after,
-              only: (c) => byLine ? lines.contains(c.line) : names.contains(c.from));
+      ({String text, List<ScriptRefChange> changes}) fix(String text, {bool byLine = true}) => fixScriptRefs(
+        text,
+        renames,
+        before,
+        after,
+        only: (c) => byLine ? lines.contains(c.line) : names.contains(c.from),
+      );
       final unsaved = s == current || buffers.containsKey(s);
       // The file of an unsaved script may differ in lines: the same names
       // are fixed there.
@@ -197,10 +203,13 @@ extension AppControllerScripts on AppController {
       } else if (buffers[s] case final b?) {
         buffers[s] = fix(b).text;
       }
-      changed.add('«$s» (стр. ${(lines.toList()..sort()).join(', ')})');
+      changed.add(tr('scripts.line', {'arg0': s, 'arg1': (lines.toList()..sort()).join(', ')}));
     }
-    notify('Ссылки исправлены', 'run_script и use обновлены: ${changed.join('; ')}',
-        level: 'ok');
+    notify(
+      tr('scripts.referencesUpdated'),
+      tr('scripts.updatedRunScriptAndUse', {'arg0': changed.join('; ')}),
+      level: 'ok',
+    );
     _changed();
   }
 
@@ -210,7 +219,7 @@ extension AppControllerScripts on AppController {
     if (err != null) return err;
     final name = ScriptStore.sanitize(rawName);
     if (name == old) return null;
-    if (store.exists(name)) return 'Скрипт с таким именем уже есть';
+    if (store.exists(name)) return tr('scripts.aScriptWithThisName');
     final before = [...scripts];
     store.write(name, store.read(old));
     store.delete(old);
@@ -226,7 +235,7 @@ extension AppControllerScripts on AppController {
   }
 
   String? rename(String rawName) =>
-      current == null ? 'Нет открытого скрипта' : renameScript(current!, rawName);
+      current == null ? tr('scripts.noScriptOpen') : renameScript(current!, rawName);
 
   String? moveScript(String name, String folder) {
     final base = ScriptStore.baseOf(name);
@@ -236,7 +245,8 @@ extension AppControllerScripts on AppController {
   /// Makes a copy next to the original and opens it.
   void duplicate(String name) {
     var n = 1;
-    String candidate() => n == 1 ? '$name копия' : '$name копия $n';
+    String candidate() =>
+        n == 1 ? tr('scripts.copy', {'arg0': name}) : tr('scripts.copy290', {'arg0': name, 'arg1': n});
     while (store.exists(candidate())) {
       n++;
     }
@@ -293,7 +303,7 @@ extension AppControllerScripts on AppController {
         Directory(paths.scripts).createSync(recursive: true);
       }
     } catch (e) {
-      notify('Не удалось удалить все скрипты', '$e', level: 'error');
+      notify(tr('scripts.couldNotDeleteAllScripts'), '$e', level: 'error');
     }
     buffers.clear();
     settings.scriptKeys.clear();
@@ -303,14 +313,15 @@ extension AppControllerScripts on AppController {
     collapsed.clear();
     _refresh();
     _closeEditor();
-    notify('Скрипты удалены',
-        scripts.isEmpty ? 'Список пуст' : 'Не удалось удалить: ${scripts.length}',
-        level: scripts.isEmpty ? 'ok' : 'warn');
+    notify(
+      tr('scripts.scriptsDeleted'),
+      scripts.isEmpty ? tr('scripts.listIsEmpty') : tr('scripts.cannotDelete', {'arg0': scripts.length}),
+      level: scripts.isEmpty ? 'ok' : 'warn',
+    );
   }
 
   /// Scripts inside a folder (at any depth).
-  List<String> scriptsIn(String folder) =>
-      scripts.where((n) => n.startsWith('$folder/')).toList();
+  List<String> scriptsIn(String folder) => scripts.where((n) => n.startsWith('$folder/')).toList();
 
   /// Renames a folder; [rawName] is the new last part of its path.
   String? renameFolder(String path, String rawName) {
@@ -320,19 +331,18 @@ extension AppControllerScripts on AppController {
     final leaf = ScriptStore.sanitize(rawName);
     final to = parent.isEmpty ? leaf : '$parent/$leaf';
     if (to == path) return null;
-    if (store.folderExists(to)) return 'Такая папка уже есть';
+    if (store.folderExists(to)) return tr('scripts.folderAlreadyExists');
     final inside = scriptsIn(path);
     try {
       store.renameFolder(path, to);
     } catch (e) {
-      return 'Не удалось переименовать: $e';
+      return tr('scripts.cannotRename', {'arg0': e});
     }
     final before = [...scripts];
     final renames = {for (final old in inside) old: '$to${old.substring(path.length)}'};
     renames.forEach(_retarget);
     _fixRunScripts(renames, before);
-    String fix(String f) =>
-        f == path || f.startsWith('$path/') ? '$to${f.substring(path.length)}' : f;
+    String fix(String f) => f == path || f.startsWith('$path/') ? '$to${f.substring(path.length)}' : f;
     selectedFolder = fix(selectedFolder);
     final wasCollapsed = collapsed.map(fix).toSet();
     collapsed
@@ -354,7 +364,7 @@ extension AppControllerScripts on AppController {
     try {
       trash.put('folder', path, store.folderPathOf(path), count: inside.length);
     } catch (e) {
-      notify('Не удалось удалить папку', '$e', level: 'error');
+      notify(tr('scripts.cannotDeleteFolder'), '$e', level: 'error');
       return;
     }
     for (final n in inside) {
@@ -391,7 +401,7 @@ extension AppControllerScripts on AppController {
     if (err != null) return err;
     final clean = ScriptStore.sanitize(rawName);
     final path = selectedFolder.isEmpty ? clean : '$selectedFolder/$clean';
-    if (store.folderExists(path)) return 'Такая папка уже есть';
+    if (store.folderExists(path)) return tr('scripts.folderAlreadyExists');
     store.createFolder(path);
     _refresh();
     selectedFolder = path;
@@ -412,8 +422,11 @@ extension AppControllerScripts on AppController {
       }
     });
     _refresh();
-    notify('Примеры восстановлены', 'Папка «$examplesFolder» приведена к исходному виду',
-        level: 'ok');
+    notify(
+      tr('scripts.examplesRestored'),
+      tr('scripts.restoredToItsOriginalState', {'arg0': examplesFolder}),
+      level: 'ok',
+    );
   }
 
   /// Adds (or brings back to the original text) the scripts that check
@@ -431,10 +444,11 @@ extension AppControllerScripts on AppController {
     });
     _refresh();
     if (!busy) open('$checksFolder/${checkScripts.keys.first}');
-    notify('Скрипты-проверки добавлены',
-        'Папка «$checksFolder»: ${checkScripts.length} скриптов. Что включить и что должно '
-        'произойти — в комментариях в начале каждого',
-        level: 'ok');
+    notify(
+      tr('scripts.settingsTestsAdded'),
+      tr('scripts.containsScriptsReadTheOpening', {'arg0': checksFolder, 'arg1': checkScripts.length}),
+      level: 'ok',
+    );
   }
 
   void insertAtCursor(String text) {

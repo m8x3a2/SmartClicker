@@ -44,16 +44,16 @@ Future<String?> _askCode(
                     errorText: err,
                     errorMaxLines: 3,
                     helperText: multiline
-                        ? 'Код на языке скриптов; знакомые команды станут блоками'
-                        : 'Выражение: 50%, "текст", x + 1, pixel(10, 20), pos.x…',
+                        ? tr('block_menus.clickscriptCodeRecognizedCommandsBecome')
+                        : tr('block_menus.expressionEGTextX'),
                   ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-            FilledButton(onPressed: submit, child: const Text('Применить')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('autorun_screen.cancel'))),
+            FilledButton(onPressed: submit, child: Text(tr('block_menus.apply'))),
           ],
         );
       },
@@ -67,10 +67,7 @@ extension _BlocksEditorStateBlockMenus on _BlocksEditorState {
     final overlay = Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
     return showMenu<T>(
       context: context,
-      position: RelativeRect.fromRect(
-        overlay.globalToLocal(at) & Size.zero,
-        Offset.zero & overlay.size,
-      ),
+      position: RelativeRect.fromRect(overlay.globalToLocal(at) & Size.zero, Offset.zero & overlay.size),
       items: items,
     );
   }
@@ -97,34 +94,34 @@ extension _BlocksEditorStateBlockMenus on _BlocksEditorState {
     final edit = _editable;
     final bp = widget.breakpoints?.value.contains(n.line) ?? false;
     final v = await _menu<String>(at, [
-      _item('dup', 'Дублировать', keys: 'Ctrl+D', enabled: edit),
-      _item('copy', 'Копировать код', keys: 'Ctrl+C'),
-      _item('cut', 'Вырезать', keys: 'Ctrl+X', enabled: edit),
-      _item('paste', 'Вставить после', keys: 'Ctrl+V', enabled: edit),
+      _item('dup', tr('block_menus.duplicate'), keys: 'Ctrl+D', enabled: edit),
+      _item('copy', tr('block_menus.copyCode'), keys: 'Ctrl+C'),
+      _item('cut', tr('block_menus.cut'), keys: 'Ctrl+X', enabled: edit),
+      _item('paste', tr('block_menus.pasteAfter'), keys: 'Ctrl+V', enabled: edit),
       const PopupMenuDivider(),
       if (n.kind == BK.ifs) ...[
-        _item('elseif', 'Добавить «иначе если»', enabled: edit),
-        if (!n.hasElse) _item('else', 'Добавить «иначе»', enabled: edit),
-        if (n.hasElse) _item('noelse', 'Убрать «иначе» (с блоками внутри)', enabled: edit),
+        _item('elseif', tr('block_menus.addElseIf'), enabled: edit),
+        if (!n.hasElse) _item('else', tr('block_menus.addElse'), enabled: edit),
+        if (n.hasElse) _item('noelse', tr('block_menus.removeElseAndItsContents'), enabled: edit),
       ],
       if (n.kind == BK.repeat)
         n.args.isEmpty
-            ? _item('count', 'Повторить N раз', enabled: edit)
-            : _item('forever', 'Повторять всегда', enabled: edit),
+            ? _item('count', tr('block_menus.repeatNTimes'), enabled: edit)
+            : _item('forever', tr('block_menus.repeatForever'), enabled: edit),
       if (n.kind == BK.ret)
         n.args.isEmpty
-            ? _item('retval', 'Вернуть значение', enabled: edit)
-            : _item('noretval', 'Без значения', enabled: edit),
+            ? _item('retval', tr('block_menus.returnAValue'), enabled: edit)
+            : _item('noretval', tr('block_menus.noReturnValue'), enabled: edit),
       if (n.kind == BK.tryc)
         n.hasFinally
-            ? _item('nofinally', 'Убрать «в конце»', enabled: edit)
-            : _item('finally', 'Добавить «в конце»', enabled: edit),
-      _item('note', 'Добавить комментарий выше', enabled: edit),
-      _item('code', 'Изменить как код…', enabled: edit),
+            ? _item('nofinally', tr('block_menus.removeFinally'), enabled: edit)
+            : _item('finally', tr('block_menus.addFinally'), enabled: edit),
+      _item('note', tr('block_menus.addCommentAbove'), enabled: edit),
+      _item('code', tr('block_menus.editAsCode'), enabled: edit),
       if (widget.onBreakpoint != null && n.line > 0)
-        _item('break', bp ? 'Убрать точку останова' : 'Поставить точку останова'),
+        _item('break', bp ? tr('block_menus.removeBreakpoint') : tr('block_menus.setBreakpoint')),
       const PopupMenuDivider(),
-      _item('delete', 'Удалить', keys: 'Del', enabled: edit),
+      _item('delete', tr('guard_tab.delete'), keys: 'Del', enabled: edit),
     ]);
     if (!mounted || v == null) return;
     switch (v) {
@@ -164,7 +161,7 @@ extension _BlocksEditorStateBlockMenus on _BlocksEditorState {
           x.bodies.removeLast();
         });
       case 'note':
-        final note = BNode(BK.comment, text: ' Комментарий');
+        final note = BNode(BK.comment, text: tr('block_menus.comment'));
         _apply((d) {
           final x = d.resolve(path);
           if (x == null) return;
@@ -186,7 +183,7 @@ extension _BlocksEditorStateBlockMenus on _BlocksEditorState {
     if (doc == null || n == null) return;
     final res = await _askCode(
       context,
-      title: 'Код блока',
+      title: tr('block_menus.blockCode'),
       initial: generateNodes([n], unit: doc.unit),
       multiline: true,
       validate: (s) => s.trim().isEmpty ? null : codeError(s),
@@ -212,17 +209,17 @@ extension _BlocksEditorStateBlockMenus on _BlocksEditorState {
   ) async {
     final vars = _doc == null ? const <String>[] : variableNames(_doc!);
     final v = await _menu<String>(at, [
-      _item('code', 'Изменить как код…'),
-      if (spec != null && spec.def != src) _item('def', 'Вернуть как было: ${spec.def}'),
+      _item('code', tr('block_menus.editAsCode')),
+      if (spec != null && spec.def != src) _item('def', tr('block_menus.revertTo', {'arg0': spec.def})),
       if (vars.isNotEmpty) const PopupMenuDivider(),
-      for (final name in vars.take(12)) _item('var:$name', 'Переменная $name'),
-      if (remove != null) ...[const PopupMenuDivider(), _item('remove', 'Убрать параметр')],
+      for (final name in vars.take(12)) _item('var:$name', tr('block_menus.variable', {'arg0': name})),
+      if (remove != null) ...[const PopupMenuDivider(), _item('remove', tr('block_menus.removeParameter'))],
     ]);
     if (!mounted || v == null) return;
     if (v == 'code') {
       final res = await _askCode(
         context,
-        title: spec == null ? 'Значение' : (spec.label.isNotEmpty ? spec.label : spec.name),
+        title: spec == null ? tr('block_menus.value') : (spec.label.isNotEmpty ? spec.label : spec.name),
         initial: src,
         validate: exprError,
       );

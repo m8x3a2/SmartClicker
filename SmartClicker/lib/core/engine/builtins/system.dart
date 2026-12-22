@@ -54,41 +54,40 @@ extension ScriptRuntimeBuiltinsSystem on ScriptRuntime {
       final m = backend.memoryStatus();
       if (m == null) return null;
       int mb(int b) => b ~/ (1 << 20);
-      return {
-        'total': mb(m.total),
-        'free': mb(m.free),
-        'used': mb(m.total - m.free),
-      };
+      return {'total': mb(m.total), 'free': mb(m.free), 'used': mb(m.total - m.free)};
     });
 
     _def('system_power', (c) {
       final action = _s(c, c.arg(0), 'system_power').toLowerCase().trim();
-      const names = {
-        'lock': 'заблокировать компьютер',
-        'sleep': 'перевести компьютер в сон',
-        'hibernate': 'перевести компьютер в гибернацию',
-        'shutdown': 'выключить компьютер',
-        'restart': 'перезагрузить компьютер',
-        'logoff': 'выйти из учётной записи',
+      final names = {
+        'lock': tr('system.lockComputer'),
+        'sleep': tr('system.sleep'),
+        'hibernate': tr('system.hibernate'),
+        'shutdown': tr('system.shutDown'),
+        'restart': tr('system.restartComputer'),
+        'logoff': tr('system.signOut'),
       };
       final what = names[action];
       if (what == null) {
-        c.fail('system_power: неизвестное действие "$action". '
-            'Можно: ${names.keys.map((k) => '"$k"').join(', ')}');
+        c.fail(
+          tr('system.systemPowerUnknownActionExpected', {
+            'arg0': action,
+            'arg1': names.keys.map((k) => '"$k"').join(', '),
+          }),
+        );
       }
       if (action != 'lock' && cfg['allowPower'] != true) {
-        c.fail('system_power("$action"): скриптам запрещено $what. '
-            'Разрешить: Настройки → Запуск → «Разрешить скриптам выключать компьютер»');
+        c.fail(tr('system.systemPowerScriptsCannotCheck', {'arg0': action, 'arg1': what}));
       }
       if (powerOffActions.contains(action)) _guardPower(c, 'system_power("$action")', what);
       if (dryRun) {
-        log('[тест] $what', 'action');
+        log(tr('system.dryRun', {'arg0': what}), 'action');
         return true;
       }
       log(what, 'action');
       releaseAll();
       final ok = backend.systemPower(action);
-      if (!ok) log('system_power: Windows не выполнила «$what»', 'warn');
+      if (!ok) log(tr('system.systemPowerWindowsFailedTo', {'arg0': what}), 'warn');
       return ok;
     });
     _def('get_clipboard', (c) => backend.getClipboard());
@@ -96,7 +95,7 @@ extension ScriptRuntimeBuiltinsSystem on ScriptRuntime {
     _def('beep', (c) {
       final kind = c.args.isEmpty ? 'info' : _s(c, c.arg(0), 'beep').toLowerCase();
       if (!const {'info', 'ok', 'warn', 'error'}.contains(kind)) {
-        c.fail('beep: звук может быть "info", "ok", "warn" или "error", а не "$kind"');
+        c.fail(tr('system.beepExpectedInfoOkWarn', {'arg0': kind}));
       }
       backend.beep(kind);
       return null;
@@ -112,9 +111,9 @@ extension ScriptRuntimeBuiltinsSystem on ScriptRuntime {
       if (!name.toLowerCase().endsWith('.wav')) name = '$name.wav';
       final path = _path(name);
       if (!File(path).existsSync()) {
-        c.fail('sound: нет файла "$name" (звуки .wav кладите в папку files, как картинки)');
+        c.fail(tr('system.soundMissingPutWavFiles', {'arg0': name}));
       }
-      if (!backend.playSound(path)) log('Не удалось проиграть "$name" (нужен обычный .wav)', 'warn');
+      if (!backend.playSound(path)) log(tr('system.cannotPlayUseAStandard', {'arg0': name}), 'warn');
       return null;
     });
     _def('set_clipboard', (c) {
@@ -148,7 +147,7 @@ extension ScriptRuntimeBuiltinsSystem on ScriptRuntime {
         _dataFile.writeAsStringSync(jsonEncode(d));
         _dataStamp = _stamp(_dataFile.path); // own write: no need to read it again
       } catch (e) {
-        log('save_data: не удалось записать файл: $e', 'warn');
+        log(tr('system.saveDataCannotWriteFile', {'arg0': e}), 'warn');
       }
       return null;
     });

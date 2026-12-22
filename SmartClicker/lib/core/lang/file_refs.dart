@@ -2,18 +2,19 @@
 // shown on the "Файлы" tab under the editor. Found by the tokens of the
 // lexer, like the pictures in picture_refs.dart.
 
+import '../../app/l10n/l10n.dart';
 import 'lexer.dart';
 
 /// Functions whose first argument is a file, and what they do with it.
-const fileFunctions = <String, String>{
-  'read_json': 'читает',
-  'write_json': 'пишет',
-  'wait_file': 'ждёт',
-  'export_vars': 'пишет',
-  'read_file': 'читает',
-  'write_file': 'пишет',
-  'append_file': 'дописывает',
-  'file_exists': 'проверяет',
+Map<String, String> get fileFunctions => <String, String>{
+  'read_json': tr('file_refs.reads'),
+  'write_json': tr('file_refs.writes'),
+  'wait_file': tr('file_refs.waitsFor'),
+  'export_vars': tr('file_refs.writes'),
+  'read_file': tr('file_refs.reads'),
+  'write_file': tr('file_refs.writes'),
+  'append_file': tr('file_refs.appends'),
+  'file_exists': tr('file_refs.checks'),
 };
 
 /// One file mentioned by a script.
@@ -29,8 +30,7 @@ class FileRef {
   const FileRef(this.name, this.line, this.uses);
 }
 
-String _snake(String name) =>
-    name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+String _snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
 
 /// Files in [source] (each once, in the order of the first mention), and
 /// whether the script uses save_data / load_data (the shared data.json).
@@ -51,10 +51,7 @@ String _snake(String name) =>
     final use = fileFunctions[fn];
     if (use == null) continue;
     // export_vars() without a name writes state.json.
-    if (fn == 'export_vars' &&
-        i + 2 < tokens.length &&
-        tokens[i + 1].isOp('(') &&
-        tokens[i + 2].isOp(')')) {
+    if (fn == 'export_vars' && i + 2 < tokens.length && tokens[i + 1].isOp('(') && tokens[i + 2].isOp(')')) {
       _add(byName, 'state.json', t.line, use);
       continue;
     }
@@ -65,10 +62,7 @@ String _snake(String name) =>
     if (name.isEmpty) continue;
     _add(byName, name, t.line, use);
   }
-  return (
-    files: [for (final e in byName.values) FileRef(e.$1, e.$2, e.$3)],
-    data: data,
-  );
+  return (files: [for (final e in byName.values) FileRef(e.$1, e.$2, e.$3)], data: data);
 }
 
 void _add(Map<String, (String, int, List<String>)> byName, String name, int line, String use) {
@@ -80,4 +74,3 @@ void _add(Map<String, (String, int, List<String>)> byName, String name, int line
     old.$3.add(use);
   }
 }
-

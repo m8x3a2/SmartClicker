@@ -1,6 +1,7 @@
+import '../../app/l10n/l10n.dart';
+
 // A task of the schedule: run a script every day at a time, every N minutes
 // or once at a date and time.
-
 
 /// A script started automatically: every day at a time, every N minutes,
 /// or once at a date and time.
@@ -12,34 +13,35 @@ class ScheduleTask {
   int everyMin;
   bool enabled;
   DateTime? lastRun;
-  ScheduleTask(
-      {required this.script,
-      this.mode = 'daily',
-      this.time = '12:00',
-      this.date = '',
-      this.everyMin = 60,
-      this.enabled = true,
-      this.lastRun});
+  ScheduleTask({
+    required this.script,
+    this.mode = 'daily',
+    this.time = '12:00',
+    this.date = '',
+    this.everyMin = 60,
+    this.enabled = true,
+    this.lastRun,
+  });
 
   factory ScheduleTask.fromJson(Map j) => ScheduleTask(
-        script: '${j['script']}',
-        mode: const ['interval', 'once'].contains(j['mode']) ? '${j['mode']}' : 'daily',
-        time: '${j['time'] ?? '12:00'}',
-        date: '${j['date'] ?? ''}',
-        everyMin: (j['everyMin'] as num?)?.toInt() ?? 60,
-        enabled: j['enabled'] != false,
-        lastRun: DateTime.tryParse('${j['lastRun']}'),
-      );
+    script: '${j['script']}',
+    mode: const ['interval', 'once'].contains(j['mode']) ? '${j['mode']}' : 'daily',
+    time: '${j['time'] ?? '12:00'}',
+    date: '${j['date'] ?? ''}',
+    everyMin: (j['everyMin'] as num?)?.toInt() ?? 60,
+    enabled: j['enabled'] != false,
+    lastRun: DateTime.tryParse('${j['lastRun']}'),
+  );
 
   Map<String, Object?> toJson() => {
-        'script': script,
-        'mode': mode,
-        'time': time,
-        'date': date,
-        'everyMin': everyMin,
-        'enabled': enabled,
-        'lastRun': lastRun?.toIso8601String(),
-      };
+    'script': script,
+    'mode': mode,
+    'time': time,
+    'date': date,
+    'everyMin': everyMin,
+    'enabled': enabled,
+    'lastRun': lastRun?.toIso8601String(),
+  };
 
   /// Parses "H:MM" / "HH:MM"; null if invalid.
   static ({int h, int m})? parseTime(String t) {
@@ -90,10 +92,14 @@ class ScheduleTask {
   }
 
   String describe() => switch (mode) {
-        'interval' => 'каждые $everyMin мин',
-        'once' => 'один раз $dateLabel в $time${lastRun != null ? ' — выполнено' : ''}',
-        _ => 'каждый день в $time',
-      };
+    'interval' => tr('schedule_task.everyMin', {'arg0': everyMin}),
+    'once' => tr('schedule_task.onceOnAt', {
+      'arg0': dateLabel,
+      'arg1': time,
+      'arg2': lastRun != null ? tr('schedule_task.completed') : '',
+    }),
+    _ => tr('schedule_task.dailyAt', {'arg0': time}),
+  };
 
   /// Whether the task should start at [now]. [since] is when the schedule
   /// started being watched (app start), used for the first interval run.

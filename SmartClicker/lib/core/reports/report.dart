@@ -1,6 +1,8 @@
 // Error reports (ZIP with script, log, variables, screenshot) and the journal
 // of the program's own crashes.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -33,8 +35,7 @@ class ErrorJournal {
           f.writeAsStringSync(old.substring(old.length ~/ 2));
         }
         final head = '${_stamp(DateTime.now())}${where.isEmpty ? '' : ' [$where]'}';
-        f.writeAsStringSync('$head $error\n${stack ?? ''}\n',
-            mode: FileMode.append);
+        f.writeAsStringSync('$head $error\n${stack ?? ''}\n', mode: FileMode.append);
       } catch (_) {
         // Nothing else can be done if even the journal fails.
       }
@@ -57,21 +58,21 @@ class ErrorJournal {
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String _stamp(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)} '
+String _stamp(DateTime d) =>
+    '${d.year}-${_two(d.month)}-${_two(d.day)} '
     '${_two(d.hour)}:${_two(d.minute)}:${_two(d.second)}';
 
 /// Part of a file name: 2026-11-13_14-02-11.
-String fileStamp(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}_'
+String fileStamp(DateTime d) =>
+    '${d.year}-${_two(d.month)}-${_two(d.day)}_'
     '${_two(d.hour)}-${_two(d.minute)}-${_two(d.second)}';
 
 /// Source with line numbers, the way error messages count them.
 String numbered(String source) {
   final lines = source.split('\n');
   final width = '${lines.length}'.length;
-  return [
-    for (var i = 0; i < lines.length; i++)
-      '${'${i + 1}'.padLeft(width)} | ${lines[i].trimRight()}'
-  ].join('\n');
+  return [for (var i = 0; i < lines.length; i++) '${'${i + 1}'.padLeft(width)} | ${lines[i].trimRight()}']
+      .join('\n');
 }
 
 /// Text of an error report: what happened, where, the scripts, the log and
@@ -90,22 +91,22 @@ String reportText({
   bool screenshot = false,
 }) {
   final b = StringBuffer()
-    ..writeln('ОТЧЁТ SMARTCLICKER')
+    ..writeln(tr('report.smartclickerReport'))
     ..writeln('==================')
-    ..writeln('Время: ${_stamp(time)}')
-    ..writeln('Скрипт: $script')
-    ..writeln('Итог: $status');
-  if (error != null && error.isNotEmpty) b.writeln('Ошибка: $error');
+    ..writeln(tr('report.time', {'arg0': _stamp(time)}))
+    ..writeln(tr('report.script', {'arg0': script}))
+    ..writeln(tr('report.result', {'arg0': status}));
+  if (error != null && error.isNotEmpty) b.writeln(tr('report.error', {'arg0': error}));
   if (screenshot) {
-    b.writeln('Снимок экрана в момент ошибки: screen.png (в этом же архиве)');
+    b.writeln(tr('report.screenshotAtTheTimeOf'));
   }
   b
     ..writeln()
-    ..writeln('СРЕДА')
+    ..writeln(tr('report.environment'))
     ..writeln('-----');
   environment.forEach((k, v) => b.writeln('$k: $v'));
   scripts.forEach((name, src) {
-    final title = 'СКРИПТ "$name"';
+    final title = tr('report.script2392', {'arg0': name});
     b
       ..writeln()
       ..writeln(title)
@@ -114,26 +115,26 @@ String reportText({
   });
   b
     ..writeln()
-    ..writeln('ЛОГ ЗАПУСКА')
+    ..writeln(tr('report.runLog'))
     ..writeln('-----------')
-    ..writeln(log.isEmpty ? '(пусто)' : log)
+    ..writeln(log.isEmpty ? tr('ask_dialog.empty') : log)
     ..writeln();
   if (variables.isNotEmpty) {
     b
-      ..writeln('ПЕРЕМЕННЫЕ В КОНЦЕ ЗАПУСКА (в момент ошибки)')
+      ..writeln(tr('report.variablesAtEndOfRun'))
       ..writeln('--------------------------------------------')
       ..writeAll(variables, '\n')
       ..writeln()
       ..writeln();
   }
   b
-    ..writeln('НАСТРОЙКИ')
+    ..writeln(tr('report.settings'))
     ..writeln('---------')
     ..writeln(const JsonEncoder.withIndent('  ').convert(settings));
   if (appErrors.isNotEmpty) {
     b
       ..writeln()
-      ..writeln('ОШИБКИ САМОЙ ПРОГРАММЫ (последние)')
+      ..writeln(tr('report.recentApplicationErrors'))
       ..writeln('----------------------------------')
       ..writeln(appErrors);
   }
@@ -142,19 +143,17 @@ String reportText({
 
 /// Packs the report (and the screenshot, if any) into one ZIP file. PNG
 /// compression of a whole screen takes a moment, so it runs in an isolate.
-Future<void> saveReport(String path, String text, Bitmap? shot) =>
-    Isolate.run(() {
-      final files = <String, List<int>>{'report.txt': utf8.encode(text)};
-      if (shot != null) files['screen.png'] = pngEncode(shot);
-      File(path).writeAsBytesSync(zipEncode(files));
-    });
+Future<void> saveReport(String path, String text, Bitmap? shot) => Isolate.run(() {
+  final files = <String, List<int>>{'report.txt': utf8.encode(text)};
+  if (shot != null) files['screen.png'] = pngEncode(shot);
+  File(path).writeAsBytesSync(zipEncode(files));
+});
 
 /// The text part of a saved report.
 String readReportText(String path) {
-  final files = zipDecode(File(path).readAsBytesSync(),
-      only: (n) => n == 'report.txt');
+  final files = zipDecode(File(path).readAsBytesSync(), only: (n) => n == 'report.txt');
   final t = files['report.txt'];
-  if (t == null) throw const FormatException('в архиве нет report.txt');
+  if (t == null) throw FormatException(tr('report.reportTxtMissingFromArchive'));
   return utf8.decode(t, allowMalformed: true);
 }
 
@@ -168,4 +167,3 @@ void pruneFolder(String dir, int keep) {
     }
   } catch (_) {}
 }
-

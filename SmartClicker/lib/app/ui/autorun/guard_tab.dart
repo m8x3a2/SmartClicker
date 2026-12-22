@@ -1,6 +1,8 @@
 // Автозапуск → «Сторож»: a program (a game) crashed or hung while its script
 // works — it is started again, then the script; and the window of a rule.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/automation/game_guard.dart';
@@ -22,23 +24,21 @@ class GuardTab extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: app.scripts.isEmpty ? null : () => _edit(context),
             icon: const Icon(Icons.add),
-            label: const Text('Добавить сторожа'),
+            label: Text(tr('guard_tab.addWatchdog')),
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(24, 12, 24, 10),
           child: Text(
-            'Для работы без присмотра: игра вылетела или зависла ночью — программа запускается снова, и после '
-            'загрузки скрипт продолжает. Сторож следит, пока работает его скрипт (запущенный как угодно); '
-            'остановили скрипт сами или он закончился — сторож молчит. Вылет — процесс пропал дольше 3 с; '
-            'зависание — окно «Не отвечает» дольше заданного. Не больше N перезапусков в час, потом — уведомление. '
-            'Каждый перезапуск виден в «Истории» (способ запуска «сторож»).',
+            tr('guard_tab.restartAnApplicationAndIts'),
             style: TextStyle(color: mutedText, fontSize: 12.5),
           ),
         ),
         Expanded(
           child: app.guardRules.isEmpty
-              ? const Center(child: Text('Сторожей пока нет', style: TextStyle(color: mutedText)))
+              ? Center(
+                  child: Text(tr('guard_tab.noWatchdogsYet'), style: TextStyle(color: mutedText)),
+                )
               : ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
@@ -53,11 +53,19 @@ class GuardTab extends StatelessWidget {
                         ),
                         title: Text('${r.process}  →  ${r.script}'),
                         subtitle: Text(
-                          '${app.scripts.contains(r.script) ? '' : 'Скрипт не найден!   ·   '}'
-                          '${r.describe()}\n'
-                          '${!r.enabled ? 'выключен' : app.guardWatching(r) ? '🛡 следит сейчас' : 'ждёт запуска скрипта'}'
-                          '   ·   перезапусков за час: ${r.restarts.where((t) => now.difference(t).inHours < 1).length}'
-                          '${r.restarts.isEmpty ? '' : '   ·   последний: ${timeStamp(r.restarts.last)}'}',
+                          tr('guard_tab.restartsInThePastHour', {
+                            'arg0': app.scripts.contains(r.script) ? '' : tr('autorun_screen.scriptNotFound'),
+                            'arg1': r.describe(),
+                            'arg2': !r.enabled
+                                ? tr('guard_tab.disabled')
+                                : app.guardWatching(r)
+                                ? tr('guard_tab.monitoring')
+                                : tr('guard_tab.startupScript'),
+                            'arg3': r.restarts.where((t) => now.difference(t).inHours < 1).length,
+                            'arg4': r.restarts.isEmpty
+                                ? ''
+                                : tr('guard_tab.last', {'arg0': timeStamp(r.restarts.last)}),
+                          }),
                           style: const TextStyle(color: mutedText),
                         ),
                         isThreeLine: true,
@@ -66,12 +74,12 @@ class GuardTab extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: 'Изменить',
+                              tooltip: tr('guard_tab.edit'),
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: () => _edit(context, r),
                             ),
                             IconButton(
-                              tooltip: 'Удалить',
+                              tooltip: tr('guard_tab.delete'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () => app.removeGuardRule(r),
                             ),
@@ -98,22 +106,21 @@ class GuardTab extends StatelessWidget {
     final running = <String>{
       for (final w in app.backend.windows())
         if (w.process.isNotEmpty) w.process.toLowerCase(),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     String? error;
     Widget num(TextEditingController c, String label, String help) => SizedBox(
-          width: 150,
-          child: TextField(
-            controller: c,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2),
-          ),
-        );
+      width: 150,
+      child: TextField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2),
+      ),
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text(old == null ? 'Сторож программы' : 'Изменить сторожа'),
+          title: Text(old == null ? tr('guard_tab.applicationWatchdog') : tr('guard_tab.editWatchdog')),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -121,14 +128,19 @@ class GuardTab extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Скрипт, пока работает который, сторож следит',
-                      style: TextStyle(color: mutedText, fontSize: 12)),
+                  Text(
+                    tr('guard_tab.monitorWhileThisScriptRuns'),
+                    style: TextStyle(color: mutedText, fontSize: 12),
+                  ),
                   DropdownButton<String>(
                     isExpanded: true,
                     value: script,
                     items: [
                       for (final n in app.scripts)
-                        DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(
+                          value: n,
+                          child: Text(n, overflow: TextOverflow.ellipsis),
+                        ),
                     ],
                     onChanged: (v) => setState(() => script = v ?? script),
                   ),
@@ -136,13 +148,15 @@ class GuardTab extends StatelessWidget {
                   TextField(
                     controller: process,
                     decoration: InputDecoration(
-                      labelText: 'Программа (процесс)',
-                      helperText: 'Например game.exe — как в Диспетчере задач. Справа — выбрать из запущенных',
+                      labelText: tr('guard_tab.programProcess'),
+                      helperText: tr('guard_tab.enterANameFromTask'),
                       errorText: error,
                       suffixIcon: PopupMenuButton<String>(
-                        tooltip: 'Выбрать из запущенных',
+                        tooltip: tr('guard_tab.chooseARunningProgram'),
                         icon: const Icon(Icons.arrow_drop_down),
-                        itemBuilder: (_) => [for (final p in running) PopupMenuItem(value: p, child: Text(p))],
+                        itemBuilder: (_) => [
+                          for (final p in running) PopupMenuItem(value: p, child: Text(p)),
+                        ],
                         onSelected: (p) => setState(() => process.text = p),
                       ),
                     ),
@@ -151,12 +165,11 @@ class GuardTab extends StatelessWidget {
                   TextField(
                     controller: launch,
                     decoration: InputDecoration(
-                      labelText: 'Как запустить снова',
-                      helperText: 'Путь к exe, ярлык (.lnk) или ссылка (steam://rungameid/…). '
-                          'Пусто — только остановить скрипт и сообщить',
+                      labelText: tr('guard_tab.restartCommand'),
+                      helperText: tr('guard_tab.pathToAnExecutableShortcut'),
                       helperMaxLines: 2,
                       suffixIcon: IconButton(
-                        tooltip: 'Выбрать файл…',
+                        tooltip: tr('file_rules_tab.chooseFile'),
                         icon: const Icon(Icons.folder_open),
                         onPressed: () {
                           final p = app.pickGuardProgram();
@@ -172,33 +185,42 @@ class GuardTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Wrap(spacing: 16, runSpacing: 8, children: [
-                    num(hang, 'Не отвечает, с', '0 — не проверять зависание'),
-                    num(load, 'Загрузка, с', 'после появления окна — до запуска скрипта'),
-                    num(max, 'Раз в час, не больше', 'потом сторож сдаётся и сообщает'),
-                  ]),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 8,
+                    children: [
+                      num(hang, tr('guard_tab.unresponsiveForS'), tr('guard_tab.disablesHangDetection')),
+                      num(load, tr('guard_tab.loadingTimeS'), tr('guard_tab.delayBetweenTheWindowOpening')),
+                      num(
+                        max,
+                        tr('guard_tab.maximumRestartsPerHour'),
+                        tr('guard_tab.theWatchdogStopsAndNotifies'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('autorun_screen.cancel'))),
             FilledButton(
               onPressed: () {
                 if (process.text.trim().isEmpty) {
-                  setState(() => error = 'Укажите программу');
+                  setState(() => error = tr('autorun_screen.specifyAProgram'));
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: Text(old == null ? 'Добавить' : 'Сохранить'),
+              child: Text(old == null ? tr('autorun_screen.add') : tr('autorun_screen.save')),
             ),
           ],
         ),
       ),
     );
     if (ok != true) return;
-    int n(TextEditingController c, int def, int lo, int hi) => (int.tryParse(c.text.trim()) ?? def).clamp(lo, hi);
+    int n(TextEditingController c, int def, int lo, int hi) =>
+        (int.tryParse(c.text.trim()) ?? def).clamp(lo, hi);
     final r = old ?? GuardRule(process: '', script: script);
     r
       ..script = script

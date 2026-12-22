@@ -75,9 +75,9 @@ extension _RenderNoteRender on _R {
         children: [
           grab(n, path, const Icon(Icons.drag_indicator, size: 15, color: _muted)),
           const SizedBox(width: 2),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 1),
-            child: Text('код', style: TextStyle(color: _muted, fontSize: 11.5)),
+            child: Text(tr('hints.code'), style: TextStyle(color: _muted, fontSize: 11.5)),
           ),
           const SizedBox(width: 8),
           Flexible(

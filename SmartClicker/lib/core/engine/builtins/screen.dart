@@ -70,8 +70,10 @@ extension ScriptRuntimeBuiltinsScreen on ScriptRuntime {
 
     // by: "rgb" (largest channel difference), "hue" (degrees, light and
     // shadow do not change it), "bright" (brightness).
-    _def('color_diff', (c) => colorDistance(_color(c, c.arg(0)), _color(c, c.arg(1)),
-        by: _colorBy(c, 'color_diff')));
+    _def(
+      'color_diff',
+      (c) => colorDistance(_color(c, c.arg(0)), _color(c, c.arg(1)), by: _colorBy(c, 'color_diff')),
+    );
 
     // mode: "avg" (default), "median" (a cursor or a popup over a part of the
     // area does not shift it), "main" (the most common colour).
@@ -91,10 +93,22 @@ extension ScriptRuntimeBuiltinsScreen on ScriptRuntime {
     _def('saturation', (c) => saturationOf(_color(c, c.arg(0, 'color'))));
 
     // Loose comparison of recognized text (core/vision/text_match.dart).
-    _def('similar', (c) => textMatches(
-        _plain(c.arg(0, 'text')), _s(c, c.arg(1, 'pattern'), 'similar'), _matchRules(c, 'similar')));
-    _def('similarity', (c) => textSimilarity(_plain(c.arg(0, 'text')),
-        _s(c, c.arg(1, 'pattern'), 'similarity'), _matchRules(c, 'similarity')));
+    _def(
+      'similar',
+      (c) => textMatches(
+        _plain(c.arg(0, 'text')),
+        _s(c, c.arg(1, 'pattern'), 'similar'),
+        _matchRules(c, 'similar'),
+      ),
+    );
+    _def(
+      'similarity',
+      (c) => textSimilarity(
+        _plain(c.arg(0, 'text')),
+        _s(c, c.arg(1, 'pattern'), 'similarity'),
+        _matchRules(c, 'similarity'),
+      ),
+    );
 
     _def('read_text', (c) => _ocr(c, _region(c, 0, 'read_text')), ['screen_text']);
 
@@ -116,10 +130,10 @@ extension ScriptRuntimeBuiltinsScreen on ScriptRuntime {
     });
 
     _def('read_number', (c) {
-      final text = _ocr(c, _region(c, 0, 'read_number'))
-          .replaceAll(RegExp(r'\s'), '')
-          .replaceAll(',', '.')
-          .replaceAll('−', '-');
+      final text = _ocr(
+        c,
+        _region(c, 0, 'read_number'),
+      ).replaceAll(RegExp(r'\s'), '').replaceAll(',', '.').replaceAll('−', '-');
       final m = RegExp(r'-?\d+(\.\d+)?').firstMatch(text);
       if (m == null) return null;
       final v = double.parse(m.group(0)!);
@@ -130,8 +144,12 @@ extension ScriptRuntimeBuiltinsScreen on ScriptRuntime {
       final name = _s(c, c.arg(0, 'name'), 'screenshot');
       final r = _region(c, 1, 'screenshot');
       final path = _imagePath(name);
-      File(path).writeAsBytesSync(pngEncode(Bitmap(r.w, r.h, backend.capture(r.x, r.y, r.w, r.h)),
-          text: originText(r.x, r.y, r.w, r.h)));
+      File(path).writeAsBytesSync(
+        pngEncode(
+          Bitmap(r.w, r.h, backend.capture(r.x, r.y, r.w, r.h)),
+          text: originText(r.x, r.y, r.w, r.h),
+        ),
+      );
       _images.remove(path);
       _imageOrigins.remove(path);
       return path;
@@ -166,7 +184,9 @@ extension ScriptRuntimeBuiltinsScreen on ScriptRuntime {
           return true;
         }
         if (sw.elapsedMilliseconds >= timeout) {
-          if (dryRun) _mapAction('картинка "${stringify(c.arg(0))}" не найдена — клика нет', null, 'miss');
+          if (dryRun) {
+            _mapAction(tr('screen.pictureNotFoundClickSkipped', {'arg0': stringify(c.arg(0))}), null, 'miss');
+          }
           return false;
         }
         await this.sleep(math.max(interval, 50), jitter: false, react: true);
@@ -184,14 +204,9 @@ extension ScriptRuntimeBuiltinsScreen on ScriptRuntime {
       final px = backend.capture(x, y, w, h);
       final wr = (want >> 16) & 0xFF, wg = (want >> 8) & 0xFF, wb = want & 0xFF;
       for (var i = 0; i + 3 < px.length; i += 4) {
-        if ((px[i] - wb).abs() <= tol &&
-            (px[i + 1] - wg).abs() <= tol &&
-            (px[i + 2] - wr).abs() <= tol) {
+        if ((px[i] - wb).abs() <= tol && (px[i + 1] - wg).abs() <= tol && (px[i + 2] - wr).abs() <= tol) {
           final idx = i ~/ 4;
-          return <String, Object?>{
-            'x': x + idx % w - a.x,
-            'y': y + idx ~/ w - a.y,
-          };
+          return <String, Object?>{'x': x + idx % w - a.x, 'y': y + idx ~/ w - a.y};
         }
       }
       return null;

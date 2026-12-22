@@ -1,6 +1,8 @@
 // Strip above the pages: the open script was changed on disk by another
 // program while it has unsaved edits here — take the disk text or keep mine.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../state/app_controller.dart';
@@ -28,19 +30,24 @@ class ExternalChangeBanner extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '«$name» изменён на диске другой программой, а здесь есть несохранённые правки',
+                    tr('external_change_banner.anotherProgramChangedOnDisk', {'arg0': name}),
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
                 TextButton(
-                  onPressed: () =>
-                      showScriptDiff(context, name, app.editor.text, disk, where: 'на диске'),
-                  child: const Text('Различия'),
+                  onPressed: () => showScriptDiff(
+                    context,
+                    name,
+                    app.editor.text,
+                    disk,
+                    where: tr('external_change_banner.onDisk'),
+                  ),
+                  child: Text(tr('external_change_banner.compare')),
                 ),
-                TextButton(onPressed: app.keepMine, child: const Text('Оставить своё')),
+                TextButton(onPressed: app.keepMine, child: Text(tr('external_change_banner.keepMine'))),
                 FilledButton.tonal(
                   onPressed: app.takeExternal,
-                  child: const Text('Взять с диска'),
+                  child: Text(tr('external_change_banner.loadFromDisk')),
                 ),
               ],
             ),

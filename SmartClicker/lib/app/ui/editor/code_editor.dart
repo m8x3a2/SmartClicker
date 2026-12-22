@@ -1,6 +1,8 @@
 // Code editor: line numbers, breakpoints, current and error lines, keys.
 // Parts: code_controller (colours), editor_hints, editor_search.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -209,18 +211,17 @@ class _CodeEditorState extends State<CodeEditor> {
     super.dispose();
   }
 
-  void _countLines() =>
-      _lines.value = '\n'.allMatches(widget.controller.text).length + 1;
+  void _countLines() => _lines.value = '\n'.allMatches(widget.controller.text).length + 1;
 
   double get _charW => _charWidth ??= () {
-        final p = TextPainter(
-          text: TextSpan(text: 'MMMMMMMMMM', style: _fieldStyle),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final w = p.width / 10;
-        p.dispose();
-        return w;
-      }();
+    final p = TextPainter(
+      text: TextSpan(text: 'MMMMMMMMMM', style: _fieldStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = p.width / 10;
+    p.dispose();
+    return w;
+  }();
 
   void _onChanged() {
     _countLines();
@@ -234,10 +235,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final text = widget.controller.text;
     final typed = text != _lastText;
     _lastText = text;
-    if (!typed ||
-        widget.readOnly ||
-        !widget.suggestions ||
-        !_editorFocus.hasFocus) {
+    if (!typed || widget.readOnly || !widget.suggestions || !_editorFocus.hasFocus) {
       _hideAssist();
     } else {
       _computeAssist();
@@ -277,8 +275,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final y = _rowOf(line - 1) * _lineHeight;
     final top = _v.offset, bottom = top + _v.position.viewportDimension;
     if (y < top + _lineHeight || y > bottom - 3 * _lineHeight) {
-      final target = (y - _v.position.viewportDimension / 3)
-          .clamp(0.0, _v.position.maxScrollExtent);
+      final target = (y - _v.position.viewportDimension / 3).clamp(0.0, _v.position.maxScrollExtent);
       _v.jumpTo(target);
     }
   }
@@ -287,10 +284,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final text = widget.controller.text;
     final o = offset.clamp(0, text.length);
     final before = text.substring(0, o);
-    return (
-      line: '\n'.allMatches(before).length,
-      col: o - (before.lastIndexOf('\n') + 1)
-    );
+    return (line: '\n'.allMatches(before).length, col: o - (before.lastIndexOf('\n') + 1));
   }
 
   /// Scrolls so that a text position is visible (after the next layout).
@@ -305,9 +299,7 @@ class _CodeEditorState extends State<CodeEditor> {
         final max = _v.position.maxScrollExtent;
         if (y < top + (center ? _lineHeight : 0) ||
             y + _lineHeight > top + view - (center ? 2 * _lineHeight : 0)) {
-          final target = center
-              ? y - view / 3
-              : (y < top ? y - _lineHeight : y + 2 * _lineHeight - view);
+          final target = center ? y - view / 3 : (y < top ? y - _lineHeight : y + 2 * _lineHeight - view);
           _v.jumpTo(target.clamp(0.0, max));
         }
       }
@@ -347,8 +339,7 @@ class _CodeEditorState extends State<CodeEditor> {
     final key = event.logicalKey;
     final kb = HardwareKeyboard.instance;
     final plain = !kb.isControlPressed && !kb.isAltPressed && !kb.isMetaPressed;
-    final enter =
-        key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
+    final enter = key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
 
     if (_portal.isShowing) {
       if (key == LogicalKeyboardKey.escape) {
@@ -356,8 +347,7 @@ class _CodeEditorState extends State<CodeEditor> {
         return KeyEventResult.handled;
       }
       if (_isList && plain && !kb.isShiftPressed && _items.isNotEmpty) {
-        if (key == LogicalKeyboardKey.arrowDown ||
-            key == LogicalKeyboardKey.arrowUp) {
+        if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.arrowUp) {
           final d = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
           setState(() => _index = (_index + d) % _items.length);
           return KeyEventResult.handled;
@@ -384,8 +374,7 @@ class _CodeEditorState extends State<CodeEditor> {
     if (enter) {
       // New line keeps the indentation; after "{" it goes one level deeper.
       final text = c.text;
-      final lineStart =
-          sel.start == 0 ? 0 : text.lastIndexOf('\n', sel.start - 1) + 1;
+      final lineStart = sel.start == 0 ? 0 : text.lastIndexOf('\n', sel.start - 1) + 1;
       final before = text.substring(lineStart, sel.start);
       final indent = _indentRe.stringMatch(before) ?? '';
       final opens = before.trimRight().endsWith('{');
@@ -403,38 +392,33 @@ class _CodeEditorState extends State<CodeEditor> {
   // ------------------------------------------------------------------- build
 
   Widget _marker(ValueListenable<int> line, Color color) => Positioned.fill(
-        child: IgnorePointer(
-          child: ListenableBuilder(
-            listenable: Listenable.merge([line, _layout]),
-            builder: (_, _) {
-              final l = line.value;
-              if (l <= 0) return const SizedBox.shrink();
-              return Align(
-                alignment: Alignment.topLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(top: _rowOf(l - 1) * _lineHeight),
-                  child: Container(
-                      height: _rowsIn(l - 1) * _lineHeight, color: color),
-                ),
-              );
-            },
-          ),
-        ),
-      );
+    child: IgnorePointer(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([line, _layout]),
+        builder: (_, _) {
+          final l = line.value;
+          if (l <= 0) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Padding(
+              padding: EdgeInsets.only(top: _rowOf(l - 1) * _lineHeight),
+              child: Container(height: _rowsIn(l - 1) * _lineHeight, color: color),
+            ),
+          );
+        },
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openFind,
-        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
-            _openFind(replace: true),
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () => _openFind(replace: true),
         const SingleActivator(LogicalKeyboardKey.f3): () => _stepFind(1),
-        const SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
-            _stepFind(-1),
-        if (widget.onWrap != null)
-          const SingleActivator(LogicalKeyboardKey.keyZ, alt: true):
-              widget.onWrap!,
+        const SingleActivator(LogicalKeyboardKey.f3, shift: true): () => _stepFind(-1),
+        if (widget.onWrap != null) const SingleActivator(LogicalKeyboardKey.keyZ, alt: true): widget.onWrap!,
       },
       child: OverlayPortal(
         controller: _portal,
@@ -452,7 +436,7 @@ class _CodeEditorState extends State<CodeEditor> {
                   right: 18,
                   child: IconButton.filledTonal(
                     icon: const Icon(Icons.search, size: 18),
-                    tooltip: 'Поиск (Ctrl+F)',
+                    tooltip: tr('code_editor.findCtrlF'),
                     onPressed: _openFind,
                   ),
                 ),
@@ -471,12 +455,12 @@ class _CodeEditorState extends State<CodeEditor> {
     return SizedBox(
       width: 48,
       child: ListenableBuilder(
-        listenable: Listenable.merge(
-            [_lines, _layout, widget.breakpoints ?? _noBreaks]),
+        listenable: Listenable.merge([_lines, _layout, widget.breakpoints ?? _noBreaks]),
         builder: (_, _) {
-            final n = _lines.value;
-            final br = (widget.breakpoints ?? _noBreaks).value;
-            final numbers = Stack(children: [
+          final n = _lines.value;
+          final br = (widget.breakpoints ?? _noBreaks).value;
+          final numbers = Stack(
+            children: [
               SizedBox(
                 width: 48,
                 child: Text(
@@ -495,31 +479,30 @@ class _CodeEditorState extends State<CodeEditor> {
                     child: Container(
                       width: 11,
                       height: 11,
-                      decoration: const BoxDecoration(
-                          color: Color(0xFFE5484D), shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: Color(0xFFE5484D), shape: BoxShape.circle),
                     ),
                   ),
-            ]);
-            if (click == null) return numbers;
-            return Tooltip(
-              message: 'Щелчок по номеру строки — точка останова: скрипт '
-                  'остановится перед этой строкой',
-              waitDuration: const Duration(milliseconds: 1200),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) {
-                    final row = (d.localPosition.dy / _lineHeight).floor();
-                    final line = _lineAtRow(row) + 1;
-                    if (row >= 0 && row < (_rows?.last ?? n) && line <= n) {
-                      click(line);
-                    }
-                  },
-                  child: numbers,
-                ),
+            ],
+          );
+          if (click == null) return numbers;
+          return Tooltip(
+            message: tr('code_editor.clickALineNumberTo'),
+            waitDuration: const Duration(milliseconds: 1200),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) {
+                  final row = (d.localPosition.dy / _lineHeight).floor();
+                  final line = _lineAtRow(row) + 1;
+                  if (row >= 0 && row < (_rows?.last ?? n) && line <= n) {
+                    click(line);
+                  }
+                },
+                child: numbers,
               ),
-            );
+            ),
+          );
         },
       ),
     );
@@ -539,23 +522,25 @@ class _CodeEditorState extends State<CodeEditor> {
             if (!widget.viewer) _gutter(),
             const SizedBox(width: 14),
             Expanded(
-              child: LayoutBuilder(builder: (_, box) {
-                if (wrap) {
-                  if (box.maxWidth != _wrapWidth) {
-                    _wrapWidth = box.maxWidth;
-                    _measureLater();
+              child: LayoutBuilder(
+                builder: (_, box) {
+                  if (wrap) {
+                    if (box.maxWidth != _wrapWidth) {
+                      _wrapWidth = box.maxWidth;
+                      _measureLater();
+                    }
+                    return _textArea();
                   }
-                  return _textArea();
-                }
-                return SingleChildScrollView(
-                  controller: _h,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: math.max(box.maxWidth, _textWidth + 4 * _charW),
-                    child: _textArea(),
-                  ),
-                );
-              }),
+                  return SingleChildScrollView(
+                    controller: _h,
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: math.max(box.maxWidth, _textWidth + 4 * _charW),
+                      child: _textArea(),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -594,64 +579,66 @@ class _CodeEditorState extends State<CodeEditor> {
   /// The text with the current / error line markers under it.
   Widget _textArea() {
     return Stack(
-                    key: _stackKey,
-                    children: [
-                      _marker(widget.errorLine, const Color(0x55E5484D)),
-                      _marker(widget.currentLine, const Color(0x443B82F6)),
-                      MouseRegion(
-                        opaque: false,
-                        onHover: _onHover,
-                        onExit: _onHoverExit,
-                        child: Focus(
-                        onKeyEvent: _onKey,
-                        child: Actions(
-                          // Own intents: the text field does not know them, so
-                          // they reach these actions (its built-in undo would
-                          // catch UndoTextIntent first).
-                          actions: {
-                            _OwnUndo: CallbackAction<_OwnUndo>(
-                                onInvoke: (_) => widget.readOnly ? null : widget.onUndo?.call()),
-                            _OwnRedo: CallbackAction<_OwnRedo>(
-                                onInvoke: (_) => widget.readOnly ? null : widget.onRedo?.call()),
-                          },
-                          child: Shortcuts(
-                          shortcuts: widget.onUndo != null
-                              ? const {
-                                  SingleActivator(LogicalKeyboardKey.keyY, control: true): _OwnRedo(),
-                                  SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true):
-                                      _OwnRedo(),
-                                  SingleActivator(LogicalKeyboardKey.keyZ, control: true): _OwnUndo(),
-                                }
-                              : const {
-                            // Redo: Ctrl+Y and Ctrl+Shift+Z.
-                            SingleActivator(LogicalKeyboardKey.keyY, control: true):
-                                RedoTextIntent(SelectionChangedCause.keyboard),
-                            SingleActivator(LogicalKeyboardKey.keyZ,
-                                    control: true, shift: true):
-                                RedoTextIntent(SelectionChangedCause.keyboard),
-                            SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-                                UndoTextIntent(SelectionChangedCause.keyboard),
-                          },
-                          child: TextField(
-                            key: _fieldKey,
-                            controller: widget.controller,
-                            focusNode: _editorFocus,
-                            readOnly: widget.readOnly,
-                            maxLines: null,
-                            style: _fieldStyle,
-                            strutStyle: _strut,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            cursorColor: const Color(0xFF6CB6FF),
-                            decoration:
-                                const InputDecoration.collapsed(hintText: ''),
-                          ),
+      key: _stackKey,
+      children: [
+        _marker(widget.errorLine, const Color(0x55E5484D)),
+        _marker(widget.currentLine, const Color(0x443B82F6)),
+        MouseRegion(
+          opaque: false,
+          onHover: _onHover,
+          onExit: _onHoverExit,
+          child: Focus(
+            onKeyEvent: _onKey,
+            child: Actions(
+              // Own intents: the text field does not know them, so
+              // they reach these actions (its built-in undo would
+              // catch UndoTextIntent first).
+              actions: {
+                _OwnUndo: CallbackAction<_OwnUndo>(
+                  onInvoke: (_) => widget.readOnly ? null : widget.onUndo?.call(),
+                ),
+                _OwnRedo: CallbackAction<_OwnRedo>(
+                  onInvoke: (_) => widget.readOnly ? null : widget.onRedo?.call(),
+                ),
+              },
+              child: Shortcuts(
+                shortcuts: widget.onUndo != null
+                    ? const {
+                        SingleActivator(LogicalKeyboardKey.keyY, control: true): _OwnRedo(),
+                        SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true): _OwnRedo(),
+                        SingleActivator(LogicalKeyboardKey.keyZ, control: true): _OwnUndo(),
+                      }
+                    : const {
+                        // Redo: Ctrl+Y and Ctrl+Shift+Z.
+                        SingleActivator(LogicalKeyboardKey.keyY, control: true): RedoTextIntent(
+                          SelectionChangedCause.keyboard,
                         ),
+                        SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true): RedoTextIntent(
+                          SelectionChangedCause.keyboard,
                         ),
-                      ),
-                      ),
-                    ],
-                  );
+                        SingleActivator(LogicalKeyboardKey.keyZ, control: true): UndoTextIntent(
+                          SelectionChangedCause.keyboard,
+                        ),
+                      },
+                child: TextField(
+                  key: _fieldKey,
+                  controller: widget.controller,
+                  focusNode: _editorFocus,
+                  readOnly: widget.readOnly,
+                  maxLines: null,
+                  style: _fieldStyle,
+                  strutStyle: _strut,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  cursorColor: const Color(0xFF6CB6FF),
+                  decoration: const InputDecoration.collapsed(hintText: ''),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   /// setState for the parts of the editor (extensions may not call it).

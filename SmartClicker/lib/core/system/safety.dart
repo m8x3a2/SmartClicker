@@ -2,6 +2,8 @@
 // crashing starts) and the guard against self-destruction — rules that keep
 // a script from breaking the computer or the program beyond a human's reach.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,9 +33,23 @@ const powerOffActions = {'sleep', 'hibernate', 'shutdown', 'restart', 'logoff'};
 /// Processes a script may not end: the program itself and the parts of
 /// Windows without which the desktop, input or the session break.
 const protectedProcesses = {
-  'smart_clicker', 'explorer', 'winlogon', 'csrss', 'lsass', 'services',
-  'smss', 'wininit', 'dwm', 'svchost', 'system', 'registry', 'fontdrvhost',
-  'sihost', 'ctfmon', 'taskhostw', 'logonui',
+  'smart_clicker',
+  'explorer',
+  'winlogon',
+  'csrss',
+  'lsass',
+  'services',
+  'smss',
+  'wininit',
+  'dwm',
+  'svchost',
+  'system',
+  'registry',
+  'fontdrvhost',
+  'sihost',
+  'ctfmon',
+  'taskhostw',
+  'logonui',
 };
 
 /// Process name as `kill_process` takes it: "Game.exe", "C:\\x\\game.exe" and
@@ -53,29 +69,23 @@ String? protectedProcess(String query) {
 }
 
 final _powerCommand = RegExp(
-    r'\bshutdown(\.exe)?\b|restart-computer|stop-computer|\blogoff(\.exe)?\b|'
-    r'setsuspendstate|\btsdiscon\b',
-    caseSensitive: false);
+  r'\bshutdown(\.exe)?\b|restart-computer|stop-computer|\blogoff(\.exe)?\b|'
+  r'setsuspendstate|\btsdiscon\b',
+  caseSensitive: false,
+);
 final _abortShutdown = RegExp(r'\bshutdown(\.exe)?\s+[/-]a\b', caseSensitive: false);
 
 /// A command line that switches the computer off ("shutdown /r /t 0",
 /// "powershell Restart-Computer"). Cancelling a shutdown (`shutdown /a`)
 /// is not one.
-bool isPowerCommand(String cmd) =>
-    _powerCommand.hasMatch(cmd) && !_abortShutdown.hasMatch(cmd);
+bool isPowerCommand(String cmd) => _powerCommand.hasMatch(cmd) && !_abortShutdown.hasMatch(cmd);
 
 /// Why switching the computer off is not allowed now, or null. [uptimeMs] —
 /// how long Windows runs, [recent] — when scripts switched it off before.
-String? powerBlockReason({
-  required int uptimeMs,
-  required List<DateTime> recent,
-  required DateTime now,
-}) {
+String? powerBlockReason({required int uptimeMs, required List<DateTime> recent, required DateTime now}) {
   if (uptimeMs < powerMinUptime.inMilliseconds) {
     final min = (uptimeMs / 60000).floor();
-    return 'Windows включена только $min мин назад, а в первые '
-        '${powerMinUptime.inMinutes} минут скрипты не выключают и не перезагружают компьютер '
-        '(иначе скрипт из расписания или автозапуска может перезагружать его по кругу)';
+    return tr('safety.windowsStartedMinAgoPower', {'arg0': min, 'arg1': powerMinUptime.inMinutes});
   }
   DateTime? last;
   for (final t in recent) {
@@ -83,16 +93,19 @@ String? powerBlockReason({
   }
   if (last != null && now.difference(last) < powerMinGap) {
     final ago = now.difference(last).inMinutes;
-    return 'скрипт уже выключал или перезагружал компьютер $ago мин назад, а чаще раза в '
-        '${powerMinGap.inMinutes} минут это не делается (защита от петли перезагрузок)';
+    return tr('safety.aScriptRequestedAPower', {'arg0': ago, 'arg1': powerMinGap.inMinutes});
   }
   return null;
 }
 
 /// Why a script may not write the file [path], or null. The program folder
 /// and its data folder are protected, except the files folder of scripts.
-String? protectedWrite(String path,
-    {required String dataDir, required String filesDir, required String exeDir}) {
+String? protectedWrite(
+  String path, {
+  required String dataDir,
+  required String filesDir,
+  required String exeDir,
+}) {
   final p = _norm(path);
   bool inside(String dir) {
     final d = _norm(dir);
@@ -101,10 +114,9 @@ String? protectedWrite(String path,
 
   if (inside(filesDir)) return null;
   if (inside(dataDir)) {
-    return 'это папка данных SmartClicker (скрипты, настройки) — скрипт может писать только '
-        'в папку files или в другие папки';
+    return tr('safety.thisIsTheSmartclickerData');
   }
-  if (inside(exeDir)) return 'это папка самой программы SmartClicker';
+  if (inside(exeDir)) return tr('safety.thisIsTheSmartclickerProgram');
   return null;
 }
 
@@ -130,7 +142,7 @@ class LaunchRecord {
 bool isCrashLoop(List<LaunchRecord> before, DateTime now) {
   final recent = [
     for (final l in before)
-      if (now.difference(l.at) <= crashLoopWindow && !now.isBefore(l.at)) l
+      if (now.difference(l.at) <= crashLoopWindow && !now.isBefore(l.at)) l,
   ];
   if (recent.length < crashLoopStarts) return false;
   return recent.reversed.take(crashLoopStarts).every((l) => !l.clean);
@@ -176,12 +188,14 @@ class SafetyJournal {
       power.removeAt(0);
     }
     try {
-      File(path).writeAsStringSync(jsonEncode({
-        'launches': [
-          for (final l in launches) {'at': l.at.toIso8601String(), 'clean': l.clean}
-        ],
-        'power': [for (final p in power) p.toIso8601String()],
-      }));
+      File(path).writeAsStringSync(
+        jsonEncode({
+          'launches': [
+            for (final l in launches) {'at': l.at.toIso8601String(), 'clean': l.clean},
+          ],
+          'power': [for (final p in power) p.toIso8601String()],
+        }),
+      );
     } catch (_) {
       // Read-only folder: the guard simply remembers less.
     }
@@ -200,7 +214,7 @@ class RescueRequest {
 
 /// Words in reset.txt that ask for a reset (an empty or other file is
 /// ignored and left in place).
-const resetWords = {'reset', 'true', 'да', 'yes', '1', 'сброс'};
+final resetWords = {'reset', 'true', tr('reports.yes'), 'yes', '1', 'сброс'};
 
 /// Looks for safe.txt and reset.txt in [dirs] (next to the program and in
 /// the data folder); the files that were acted on are deleted.

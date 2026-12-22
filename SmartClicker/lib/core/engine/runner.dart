@@ -1,15 +1,18 @@
 // Runs a script in its own isolate; messages between the isolate and the app.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:isolate';
 
 import '../../platform/backend.dart';
 import 'runtime.dart';
 
-/// Entry point of the worker isolate. [init] = [SendPort, config map].
+/// Entry point of the worker isolate. [init] = [SendPort, config map, language].
 Future<void> _workerMain(List<Object?> init) async {
   final out = init[0] as SendPort;
   final cfg = Map<String, Object?>.from(init[1] as Map);
+  L10n.useBuiltin(init[2] as String);
   final inbox = ReceivePort();
   final rt = ScriptRuntime(createBackend(), cfg, out.send);
   inbox.listen((m) {
@@ -82,7 +85,7 @@ class ScriptRunner {
         _finish({
           't': 'done',
           'status': 'error',
-          'error': 'Сбой движка: ${m is List ? m.first : m}',
+          'error': tr('runner.engineFailure', {'arg0': m is List ? m.first : m}),
           'ms': _sw.elapsedMilliseconds,
         });
         return;
@@ -96,15 +99,18 @@ class ScriptRunner {
         onEvent(e);
       }
     });
-    _isolate = await Isolate.spawn(_workerMain, [port.sendPort, cfg],
-        onError: port.sendPort, debugName: 'script');
+    _isolate = await Isolate.spawn(
+      _workerMain,
+      [port.sendPort, cfg, L10n.code == 'ru' ? 'ru' : 'en'],
+      onError: port.sendPort,
+      debugName: 'script',
+    );
   }
 
   void pause() => _toWorker?.send('pause');
 
   /// New breakpoints of the main script (line numbers).
-  void setBreakpoints(Iterable<int> lines) =>
-      _toWorker?.send(['breaks', lines.toList()]);
+  void setBreakpoints(Iterable<int> lines) => _toWorker?.send(['breaks', lines.toList()]);
 
   /// Variables shown on the mini panel (pinned in the «Переменные» tab).
   void setPinned(Iterable<String> names) => _toWorker?.send(['pin', names.toList()]);
@@ -133,11 +139,7 @@ class ScriptRunner {
   void kill() {
     if (!running) return;
     _isolate?.kill(priority: Isolate.immediate);
-    _finish({
-      't': 'done',
-      'status': 'killed',
-      'ms': _sw.elapsedMilliseconds,
-    });
+    _finish({'t': 'done', 'status': 'killed', 'ms': _sw.elapsedMilliseconds});
   }
 
   void _finish(Map<String, Object?> e) {

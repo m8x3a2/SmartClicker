@@ -6,7 +6,7 @@ part of 'runtime.dart';
 extension _RuntimeUse on ScriptRuntime {
   Future<Env> _loadLibrary(String name, String source) async {
     if (_libraries.length >= 50) {
-      throw ScriptError('use: подключено слишком много скриптов (больше 50)', _line);
+      throw ScriptError(tr('runtime_use.useTooManyImportedScripts'), _line);
     }
     final List<Stmt> program;
     try {
@@ -38,5 +38,8 @@ extension _RuntimeUse on ScriptRuntime {
 
   /// A statement `use("…")` (a script that connects others itself).
   static bool _isUse(Stmt s) =>
-      s is ExprS && s.e is Call && (s.e as Call).callee is Ident && ((s.e as Call).callee as Ident).name == 'use';
+      s is ExprS &&
+      s.e is Call &&
+      (s.e as Call).callee is Ident &&
+      ((s.e as Call).callee as Ident).name == 'use';
 }

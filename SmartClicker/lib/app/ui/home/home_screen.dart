@@ -57,13 +57,34 @@ class _HomePageState extends State<HomePage> {
     if (e is! KeyDownEvent || _dialogOpen || widget.app.compact) return false;
     final k = HardwareKeyboard.instance;
     if (!k.isControlPressed || k.isAltPressed || k.isMetaPressed) return false;
-    final Future<void> Function()? open = switch (e.logicalKey) {
-      LogicalKeyboardKey.keyK when !k.isShiftPressed => () =>
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    // On Windows a Russian layout can report И instead of B. Keep Latin
+    // layouts (including non-QWERTY ones) logical and fall back for Cyrillic.
+    final cyrillic = e.logicalKey.keyId >= 0x400 && e.logicalKey.keyId <= 0x52f;
+    bool matches(LogicalKeyboardKey logical, PhysicalKeyboardKey physical) =>
+        e.logicalKey == logical || (cyrillic && e.physicalKey == physical);
+    final app = widget.app;
+    if (_page == 0 && !k.isShiftPressed && app.current != null) {
+      if (matches(LogicalKeyboardKey.keyB, PhysicalKeyboardKey.keyB)) {
+        app.setEditorView(switch (app.settings.editorView) {
+          'code' => 'blocks',
+          'blocks' => 'split',
+          _ => 'code',
+        });
+        return true;
+      }
+      if (matches(LogicalKeyboardKey.keyS, PhysicalKeyboardKey.keyS)) {
+        app.save();
+        return true;
+      }
+    }
+    final Future<void> Function()? open = switch (k.isShiftPressed) {
+      false when matches(LogicalKeyboardKey.keyK, PhysicalKeyboardKey.keyK) => () =>
           showCommandPalette(context, widget.app, (i) => setState(() => _page = i)),
-      LogicalKeyboardKey.keyF when k.isShiftPressed => () => showScriptSearch(context, widget.app),
+      true when matches(LogicalKeyboardKey.keyF, PhysicalKeyboardKey.keyF) => () => showScriptSearch(context, widget.app),
       _ => null,
     };
-    if (open == null || ModalRoute.of(context)?.isCurrent == false) return false;
+    if (open == null) return false;
     _dialogOpen = true;
     open().whenComplete(() => _dialogOpen = false);
     return true;

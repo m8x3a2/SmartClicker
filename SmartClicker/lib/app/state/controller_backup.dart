@@ -31,7 +31,7 @@ extension AppControllerBackup on AppController {
           File('${dir.path}${Platform.pathSeparator}$old').deleteSync();
         } catch (_) {}
       }
-      _log('system', '💾 Ежедневная копия данных: $name');
+      _log('system', tr('backup.dailyBackup', {'arg0': name}));
     } catch (e, s) {
       ErrorJournal.record(e, s, where: 'auto backup');
     } finally {
@@ -52,32 +52,39 @@ extension AppControllerBackup on AppController {
     String two(int n) => n.toString().padLeft(2, '0');
     final d = DateTime.now();
     final path = backend.pickFile(
-        save: true,
-        title: 'Резервная копия SmartClicker',
-        defaultName: 'SmartClicker-копия-${d.year}-${two(d.month)}-${two(d.day)}.zip');
+      save: true,
+      title: tr('backup.smartclickerBackup'),
+      defaultName: tr('backup.smartclickerBackupZip', {
+        'arg0': d.year,
+        'arg1': two(d.month),
+        'arg2': two(d.day),
+      }),
+    );
     if (path == null) return false;
     try {
       // Unsaved edits are in the backup too: what you see is what is saved.
       File(path).writeAsBytesSync(makeBackup(paths.base, scripts: _allScriptTexts()));
       final info = countData(paths.base);
-      notify('Резервная копия готова',
-          '${info.describe()}, а также настройки, расписание, автозапуск, история\n$path',
-          level: 'ok');
+      notify(
+        tr('backup.backupComplete'),
+        tr('backup.plusSettingsSchedulesAutorunAnd', {'arg0': info.describe(), 'arg1': path}),
+        level: 'ok',
+      );
       return true;
     } catch (e) {
-      notify('Не удалось сохранить копию', '$e', level: 'error');
+      notify(tr('backup.couldNotSaveBackup'), '$e', level: 'error');
       return false;
     }
   }
 
   /// Asks for a backup and reads it; null if cancelled or not a backup.
   ({Map<String, Uint8List> files, BackupInfo info})? openBackup() {
-    final path = backend.pickFile(save: false, title: 'Восстановить из резервной копии');
+    final path = backend.pickFile(save: false, title: tr('backup.restoreBackup'));
     if (path == null) return null;
     try {
       return readBackup(Uint8List.fromList(File(path).readAsBytesSync()));
     } catch (e) {
-      notify('Не удалось прочитать копию', e is FormatException ? e.message : '$e', level: 'error');
+      notify(tr('backup.cannotReadBackup'), e is FormatException ? e.message : '$e', level: 'error');
       return null;
     }
   }
@@ -88,7 +95,7 @@ extension AppControllerBackup on AppController {
     try {
       restoreBackup(paths.base, files);
     } catch (e) {
-      notify('Не удалось восстановить', '$e', level: 'error');
+      notify(tr('backup.restoreFailed'), '$e', level: 'error');
       return;
     }
     _restartNow();
@@ -101,7 +108,7 @@ extension AppControllerBackup on AppController {
     try {
       resetData(paths.base);
     } catch (e) {
-      notify('Сброс не удался', '$e', level: 'error');
+      notify(tr('backup.resetFailed'), '$e', level: 'error');
       return;
     }
     _restartNow();

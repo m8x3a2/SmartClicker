@@ -9,11 +9,7 @@ extension _RenderContainerRender on _R {
     Widget w(String t) => word(t, n, path);
     ValueChanged<String>? setArg(int i) => live ? (v) => ed._setArg(path, i, v) : null;
     Widget arg(int i, PSpec p) => slot(n.args[i], spec: p, id: '$id/a$i', set: setArg(i));
-    const cond = PSpec(
-      'condition',
-      'условие: перетащите сюда сравнение или проверку (цвет точки, картинка, текст на экране)',
-      def: 'true',
-    );
+    final cond = PSpec('condition', tr('container_render.dragAComparisonOrScreen'), def: 'true');
     const top = BorderRadius.only(
       topLeft: Radius.circular(7),
       topRight: Radius.circular(7),
@@ -49,7 +45,11 @@ extension _RenderContainerRender on _R {
           head(
             code
                 ? [w(i == 0 ? 'if (' : 'else if ('), arg(i, cond), w(')')]
-                : [w(i == 0 ? 'если' : 'иначе если'), arg(i, cond), if (i == 0) small('то')],
+                : [
+                    w(i == 0 ? tr('hints.if') : tr('container_render.elseIf')),
+                    arg(i, cond),
+                    if (i == 0) small(tr('container_render.then')),
+                  ],
             i == 0 ? _before(path) : endOf(i - 1),
             _Pos(path, i, 0),
             first: i == 0,
@@ -58,20 +58,25 @@ extension _RenderContainerRender on _R {
         }
         if (n.hasElse) {
           final b = n.bodies.length - 1;
-          head([w(say('иначе', 'else'))], endOf(b - 1), _Pos(path, b, 0));
+          head([w(say(tr('container_render.else'), 'else'))], endOf(b - 1), _Pos(path, b, 0));
           body(b);
         }
       case BK.repeat:
         head(
           n.args.isEmpty
-              ? [w(say('повторять всегда', 'repeat'))]
+              ? [w(say(tr('hints.forever'), 'repeat'))]
               : [
-                  w(say('повторить', 'repeat (')),
+                  w(say(tr('hints.repeat'), 'repeat (')),
                   arg(
                     0,
-                    const PSpec('count', 'сколько раз; 0 — ни разу', kind: PK.number, def: '10'),
+                    PSpec(
+                      'count',
+                      tr('container_render.numberOfRepetitionsSkipsThe'),
+                      kind: PK.number,
+                      def: '10',
+                    ),
                   ),
-                  code ? w(')') : small('раз'),
+                  code ? w(')') : small(tr('container_render.times')),
                 ],
           _before(path),
           _Pos(path, 0, 0),
@@ -81,21 +86,21 @@ extension _RenderContainerRender on _R {
       case BK.withWin:
         head(
           [
-            w(say('в окне', 'with_window(')),
+            w(say(tr('hints.inWindow'), 'with_window(')),
             if (n.args.isEmpty)
               small('?')
             else
               arg(
                 0,
-                const PSpec(
+                PSpec(
                   'window',
-                  'окно: часть заголовка или имя программы ("notepad"); "процесс|заголовок" — '
-                      'точнее. Внутри блока координаты от окна, нажатия — только в него',
+                  tr('container_render.partOfAWindowTitle'),
                   kind: PK.window,
-                  def: '"Блокнот"',
+                  def: builtinTr('container_render.notepad'),
                 ),
               ),
-            if (n.named['focus'] == 'false') small(say('(не выводить вперёд, ждать)', ', focus: false')),
+            if (n.named['focus'] == 'false')
+              small(say(tr('container_render.waitWithoutBringingToFront'), ', focus: false')),
             if (code) w(')'),
           ],
           _before(path),
@@ -104,26 +109,23 @@ extension _RenderContainerRender on _R {
         );
         body(0);
       case BK.whiles:
-        head(code ? [w('while ('), arg(0, cond), w(')')] : [w('пока'), arg(0, cond)], _before(path), _Pos(path, 0, 0),
-            first: true);
+        head(
+          code ? [w('while ('), arg(0, cond), w(')')] : [w(tr('hints.while')), arg(0, cond)],
+          _before(path),
+          _Pos(path, 0, 0),
+          first: true,
+        );
         body(0);
       case BK.doWhile:
-        head([w(say('делать', 'do'))], _before(path), _Pos(path, 0, 0), first: true);
+        head([w(say(tr('container_render.do'), 'do'))], _before(path), _Pos(path, 0, 0), first: true);
         body(0);
       case BK.forIn:
         head(
           [
-            w(say('для каждого', 'for (')),
+            w(say(tr('hints.forEach'), 'for (')),
             _nameField(n, path, 'text', n.text, isIdentifier, look: _Look.variable),
-            code ? w('in') : small('из'),
-            arg(
-              0,
-              const PSpec(
-                'values',
-                '1..10 — числа от 1 до 10; массив [a, b] — его элементы',
-                def: '1..10',
-              ),
-            ),
+            code ? w('in') : small(tr('container_render.in')),
+            arg(0, PSpec('values', tr('container_render.forTheNumbersThroughOr'), def: '1..10')),
             if (code) w(')'),
           ],
           _before(path),
@@ -134,15 +136,8 @@ extension _RenderContainerRender on _R {
       case BK.forC:
         head(
           [
-            w(say('цикл for', 'for (')),
-            _nameField(
-              n,
-              path,
-              'extra',
-              n.extra,
-              (s) => codeError('for ($s) {}') == null,
-              look: _Look.code,
-            ),
+            w(say(tr('hints.loop'), 'for (')),
+            _nameField(n, path, 'extra', n.extra, (s) => codeError('for ($s) {}') == null, look: _Look.code),
             if (code) w(')'),
           ],
           _before(path),
@@ -153,9 +148,9 @@ extension _RenderContainerRender on _R {
       case BK.func:
         head(
           [
-            w(say('функция', 'function')),
+            w(say(tr('hints.function'), 'function')),
             _nameField(n, path, 'text', n.text, isIdentifier, look: _Look.name),
-            code ? w('(') : small('параметры'),
+            code ? w('(') : small(tr('container_render.parameters')),
             _nameField(
               n,
               path,
@@ -163,7 +158,7 @@ extension _RenderContainerRender on _R {
               n.extra,
               (s) => s.trim().isEmpty || s.split(',').every((p) => isIdentifier(p.trim())),
               look: _Look.variable,
-              placeholder: code ? '…' : 'нет',
+              placeholder: code ? '…' : tr('reports.no'),
             ),
             if (code) w(')'),
           ],
@@ -173,14 +168,14 @@ extension _RenderContainerRender on _R {
         );
         body(0);
       case BK.tryc:
-        head([w(say('попробовать', 'try'))], _before(path), _Pos(path, 0, 0), first: true);
+        head([w(say(tr('hints.try'), 'try'))], _before(path), _Pos(path, 0, 0), first: true);
         body(0);
         var b = 1;
         if (n.hasCatch) {
           head(
             [
-              w(say('при ошибке', 'catch (')),
-              if (!code) small('текст ошибки в'),
+              w(say(tr('container_render.onError'), 'catch (')),
+              if (!code) small(tr('container_render.storeErrorIn')),
               _nameField(
                 n,
                 path,
@@ -198,14 +193,14 @@ extension _RenderContainerRender on _R {
           body(b++);
         }
         if (n.hasFinally) {
-          head([w(say('в конце (всегда)', 'finally'))], endOf(b - 1), _Pos(path, b, 0));
+          head([w(say(tr('container_render.finallyAlways'), 'finally'))], endOf(b - 1), _Pos(path, b, 0));
           body(b);
         }
       case BK.sw:
         head(
           [
-            w(say('выбрать по', 'switch (')),
-            arg(0, const PSpec('value', 'значение, по которому выбирается вариант')),
+            w(say(tr('container_render.switchOn'), 'switch (')),
+            arg(0, PSpec('value', tr('container_render.valueToMatch'))),
             if (code) w(')'),
           ],
           _before(path),
@@ -216,8 +211,11 @@ extension _RenderContainerRender on _R {
           final test = b + 1 < n.args.length ? n.args[b + 1] : '';
           head(
             test.isEmpty
-                ? [w(say('иначе', 'default'))]
-                : [w(say('вариант', 'case')), arg(b + 1, const PSpec('case', 'значение этого варианта'))],
+                ? [w(say(tr('container_render.else'), 'default'))]
+                : [
+                    w(say(tr('container_render.case'), 'case')),
+                    arg(b + 1, PSpec('case', tr('container_render.valueForThisCase'))),
+                  ],
             b == 0 ? _Pos(path, 0, 0) : endOf(b - 1),
             _Pos(path, b, 0),
           );
@@ -227,7 +225,7 @@ extension _RenderContainerRender on _R {
     // Bottom of the block.
     final last = n.bodies.isEmpty ? null : n.bodies.length - 1;
     final footerPieces = n.kind == BK.doWhile
-        ? (code ? [w('while ('), arg(0, cond), w(')')] : [w('пока'), arg(0, cond)])
+        ? (code ? [w('while ('), arg(0, cond), w(')')] : [w(tr('hints.while')), arg(0, cond)])
         : <Widget>[];
     final footer = footerPieces.isEmpty
         ? Container(
@@ -285,7 +283,7 @@ extension _RenderContainerRender on _R {
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
-                  palette ? '' : 'пусто — перетащите блоки сюда',
+                  palette ? '' : tr('container_render.dragBlocksHere'),
                   style: const TextStyle(fontSize: 11, color: _muted),
                 ),
               ),

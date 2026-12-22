@@ -5,7 +5,10 @@ part of 'app_controller.dart';
 /// Shows the questions of [script] and gives the answers, or null when the
 /// user cancelled the run. Set by the interface (it has the BuildContext).
 typedef AskHandler = Future<Map<String, Object?>?> Function(
-    String script, List<AskSpec> asks, Map<String, Object?> initial);
+  String script,
+  List<AskSpec> asks,
+  Map<String, Object?> initial,
+);
 
 extension AppControllerAsk on AppController {
   /// Questions of [source] and of the scripts it runs.
@@ -20,8 +23,7 @@ extension AppControllerAsk on AppController {
 
   /// Answers for a run of [script]. With [interactive] the window is shown
   /// (null — the user cancelled); otherwise the last answers or defaults.
-  Future<Map<String, Object?>?> _answersFor(String script, String source,
-      {required bool interactive}) async {
+  Future<Map<String, Object?>?> _answersFor(String script, String source, {required bool interactive}) async {
     final asks = questionsOf(source);
     if (asks.isEmpty) return const {};
     final initial = defaultAnswers(asks, rememberedAnswers(script));
@@ -45,7 +47,7 @@ extension AppControllerAsk on AppController {
   /// and the mini panel use them next time.
   void saveAnswers(String script, Map<String, Object?> got) {
     _rememberAnswers(script, got);
-    notify('Ответы сохранены', '«$script»: ${describeAnswers(got)}', level: 'ok');
+    notify(tr('ask.answersSaved'), '«$script»: ${describeAnswers(got)}', level: 'ok');
   }
 
   /// Runs [script] with the window of its questions, wherever it was
@@ -54,8 +56,7 @@ extension AppControllerAsk on AppController {
   /// it is an ordinary run.
   Future<void> runWithQuestions(String script, {String via = 'mini'}) async {
     if (busy || !store.exists(script)) return;
-    if (questionsOf(script == current ? editor.text : (buffers[script] ?? store.read(script)))
-        .isEmpty) {
+    if (questionsOf(script == current ? editor.text : (buffers[script] ?? store.read(script))).isEmpty) {
       await runByName(script, via: via);
       return;
     }

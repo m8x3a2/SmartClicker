@@ -8,6 +8,8 @@ import 'dart:io';
 import '../../core/lang/checker.dart';
 import '../../core/lang/script_refs.dart';
 import '../../core/storage/storage.dart';
+import '../l10n/l10n.dart';
+import '../l10n/translation_file.dart';
 import '../state/app_controller.dart' show AppController;
 
 const checkArg = '--check';
@@ -33,7 +35,11 @@ Map<String, Object?> checkReport(AppPaths paths, String want, {Set<String>? buil
       'errors': 1,
       'warnings': 0,
       'issues': [
-        {'line': 0, 'message': 'Скрипт «$want» не найден в папке scripts', 'error': true}
+        {
+          'line': 0,
+          'message': tr('script_check.scriptNotFoundInScripts', {'arg0': want}),
+          'error': true,
+        },
       ],
     };
   }
@@ -61,7 +67,7 @@ Map<String, Object?> checkReport(AppPaths paths, String want, {Set<String>? buil
     'errors': errors,
     'warnings': issues.length - errors,
     'issues': [
-      for (final i in issues) {'line': i.line, 'message': i.message, 'error': i.error}
+      for (final i in issues) {'line': i.line, 'message': i.message, 'error': i.error},
     ],
   };
 }
@@ -69,17 +75,39 @@ Map<String, Object?> checkReport(AppPaths paths, String want, {Set<String>? buil
 /// The report as lines for the console.
 String checkText(Map<String, Object?> r) {
   final issues = (r['issues'] as List).cast<Map<String, Object?>>();
-  if (issues.isEmpty) return 'Скрипт «${r['script']}»: ошибок не найдено';
+  if (issues.isEmpty) return tr('script_check.scriptPassed', {'arg0': r['script']});
   return [
-    'Скрипт «${r['script']}»: ошибок ${r['errors']}, предупреждений ${r['warnings']}',
+    tr('script_check.scriptHasErrorsAndWarnings', {
+      'arg0': r['script'],
+      'arg1': r['errors'],
+      'arg2': r['warnings'],
+    }),
     for (final i in issues)
-      '${i['error'] == true ? 'ошибка' : 'предупреждение'}, строка ${i['line']}: ${i['message']}',
+      tr('script_check.line', {
+        'arg0': i['error'] == true ? tr('script_check.error') : tr('script_check.warning'),
+        'arg1': i['line'],
+        'arg2': i['message'],
+      }),
   ].join('\n');
 }
 
 /// Runs the check, writes files\check.json and prints the result. Exit code:
 /// 0 — no errors, 1 — errors or no such script.
 int runCheckCommand(AppPaths paths, String want) {
+  // --check runs before the UI and its controller are initialised.
+  final code = !File(paths.settingsFile).existsSync() && Platform.localeName.toLowerCase().startsWith('en')
+      ? 'en'
+      : Settings.fromJson(readJson(paths.settingsFile)).language;
+  if (isCustomLanguageCode(code)) {
+    try {
+      final file = File('${paths.languages}${Platform.pathSeparator}$code.json');
+      L10n.useCustom(code, parseTranslation(file.readAsStringSync()).strings);
+    } catch (_) {
+      L10n.useBuiltin('en');
+    }
+  } else {
+    L10n.useBuiltin(code);
+  }
   final r = checkReport(paths, want);
   try {
     final f = File('${paths.files}${Platform.pathSeparator}check.json')..parent.createSync(recursive: true);

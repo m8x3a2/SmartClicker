@@ -24,8 +24,8 @@ extension AppControllerWatch on AppController {
         _savedText = disk;
         _setEditor(disk);
         dirty = false;
-        notify('Скрипт обновлён', '«$name» изменён другой программой — показан новый текст');
-        _log('system', '↻ «$name» изменён на диске другой программой — текст обновлён');
+        notify(tr('watch.scriptUpdated'), tr('watch.wasChangedByAnotherProgram', {'arg0': name}));
+        _log('system', tr('watch.changedOnDiskReloaded', {'arg0': name}));
         _changed();
       } else {
         // Unsaved edits here and a new text on disk: the user decides.
@@ -89,21 +89,17 @@ extension AppControllerLinkedFiles on AppController {
     final refs = findFileRefs(editor.text);
     final sep = Platform.pathSeparator;
     String full(String name) {
-      final abs = name.startsWith('/') ||
-          name.startsWith(r'\') ||
-          RegExp(r'^[A-Za-z]:').hasMatch(name);
+      final abs = name.startsWith('/') || name.startsWith(r'\') || RegExp(r'^[A-Za-z]:').hasMatch(name);
       return abs ? name : '${paths.files}$sep$name';
     }
 
-    final out = [
-      for (final r in refs.files) LinkedFile(r.name, full(r.name), r.uses.join(', '), r.line),
-    ];
+    final out = [for (final r in refs.files) LinkedFile(r.name, full(r.name), r.uses.join(', '), r.line)];
     final state = full('state.json');
     if (settings.stateFile && !out.any((f) => f.path.toLowerCase() == state.toLowerCase())) {
-      out.add(LinkedFile('state.json', state, 'программа пишет состояние скрипта', 0));
+      out.add(LinkedFile('state.json', state, tr('watch.scriptStatus'), 0));
     }
     if (refs.data) {
-      out.add(LinkedFile('data.json', paths.dataFile, 'save_data / load_data — общие значения', 0));
+      out.add(LinkedFile('data.json', paths.dataFile, tr('watch.sharedSaveDataLoadData'), 0));
     }
     return out;
   }
@@ -135,26 +131,24 @@ extension AppControllerOldText on AppController {
   }
 
   /// The text of [script] as the user sees it now (with unsaved edits).
-  String textOf(String script) =>
-      script == current ? editor.text : (buffers[script] ?? store.read(script));
+  String textOf(String script) => script == current ? editor.text : (buffers[script] ?? store.read(script));
 
   /// The text of [script] from the history of runs goes into the editor as
   /// unsaved edits: Ctrl+S keeps it, Ctrl+Z gives back the current one.
   void loadOldText(String script, String text) {
     if (!store.exists(script)) {
-      notify('Скрипта нет', '«$script» удалён или переименован', level: 'warn');
+      notify(tr('run.scriptMissing'), tr('run.wasDeletedOrRenamed', {'arg0': script}), level: 'warn');
       return;
     }
     if (isRunning) {
-      notify('Скрипт работает', 'Сначала остановите его', level: 'warn');
+      notify(tr('watch.scriptRunning'), tr('watch.stopItFirst'), level: 'warn');
       return;
     }
     open(script);
     _setEditor(text);
     dirty = editor.text != _savedText;
     openPage('scripts');
-    notify('Старый текст в редакторе',
-        'Сохраните (Ctrl+S), чтобы оставить его; Ctrl+Z вернёт нынешний', level: 'ok');
+    notify(tr('watch.previousVersionInEditor'), tr('watch.saveWithCtrlSTo'), level: 'ok');
     _changed();
   }
 }

@@ -7,8 +7,7 @@ extension AppControllerSafety on AppController {
   /// Called once when the window is created. [safeArg] — `--safe`,
   /// [rescue] — what safe.txt / reset.txt asked for, [resetMoved] — the
   /// files reset.txt moved aside.
-  void beginStart(
-      {bool safeArg = false, RescueRequest? rescue, List<String> resetMoved = const []}) {
+  void beginStart({bool safeArg = false, RescueRequest? rescue, List<String> resetMoved = const []}) {
     final journal = SafetyJournal.load(paths.safetyFile);
     final now = DateTime.now();
     final loop = isCrashLoop(journal.launches, now);
@@ -18,30 +17,32 @@ extension AppControllerSafety on AppController {
     _purgeTrash(); // older than 30 days goes for good
 
     final reasons = <String>[
-      if (safeArg) 'запуск с параметром --safe',
-      if (backend.isUserKeyDown(0x10) || backend.isVkDown(0x10)) 'при запуске был зажат Shift',
-      if (rescue != null && rescue.safe) 'найден файл safe.txt',
-      if (rescue != null && rescue.reset)
-        'найден reset.txt: настройки, расписание и автозапуск сброшены '
-            '(старые лежат в папке rescue)',
+      if (safeArg) tr('safety.startedWithSafe'),
+      if (backend.isUserKeyDown(0x10) || backend.isVkDown(0x10)) tr('safety.shiftHeldDuringStartup'),
+      if (rescue != null && rescue.safe) tr('safety.safeTxtFound'),
+      if (rescue != null && rescue.reset) tr('safety.resetTxtFoundSettingsSchedule'),
       if (loop)
-        'программа $crashLoopStarts раза подряд закрылась со сбоем за '
-            '${crashLoopWindow.inMinutes} минуты',
+        tr('safety.crashesWithinMinutes', {'arg0': crashLoopStarts, 'arg1': crashLoopWindow.inMinutes}),
     ];
     if (reasons.isNotEmpty) {
       safeMode = true;
       safeReason = reasons.join('; ');
-      final moved = resetMoved.isEmpty ? '' : ' Перенесено: ${resetMoved.join(', ')}.';
-      Timer.run(() => notify('Безопасный режим',
-          'Расписание, автозапуск и перезапуск после ошибки ничего не запускают сами: '
-          '$safeReason.$moved Выйти — кнопкой в полосе сверху',
-          level: 'warn'));
+      final moved = resetMoved.isEmpty ? '' : tr('safety.moved', {'arg0': resetMoved.join(', ')});
+      Timer.run(
+        () => notify(
+          tr('safety.safeMode'),
+          tr('safety.automationDisabledBecauseExitSafe', {'arg0': safeReason, 'arg1': moved}),
+          level: 'warn',
+        ),
+      );
     } else if (startedWithWindows && settings.autostartDelaySec > 0) {
       automationHeldUntil = now.add(Duration(seconds: settings.autostartDelaySec));
-      Timer.run(() => notify('Автоматика отложена',
-          'SmartClicker запущен вместе с Windows: расписание и автозапуск включатся через '
-          '${_delayText(settings.autostartDelaySec)}. Включить сразу или отменить — '
-          'полоса сверху в окне программы'));
+      Timer.run(
+        () => notify(
+          tr('safety.automationDelayed'),
+          tr('safety.startedWithWindowsAutomationResumes', {'arg0': _delayText(settings.autostartDelaySec)}),
+        ),
+      );
     }
     _changed();
   }
@@ -53,7 +54,7 @@ extension AppControllerSafety on AppController {
     if (until == null) return true;
     if (DateTime.now().isBefore(until)) return false;
     automationHeldUntil = null;
-    _log('system', '▶ Автоматика включена (прошла задержка после запуска с Windows)');
+    _log('system', tr('safety.startupDelayOverAutomationEnabled'));
     _changed();
     return true;
   }
@@ -73,8 +74,7 @@ extension AppControllerSafety on AppController {
     safeReason = '';
     automationOff = false;
     automationHeldUntil = null;
-    _log('system', was ? '▶ Безопасный режим выключен — автоматика работает'
-        : '▶ Автоматика включена вручную');
+    _log('system', was ? tr('safety.safeModeOffAutomationEnabled') : tr('safety.automationEnabledManually'));
     _changed();
   }
 
@@ -82,7 +82,7 @@ extension AppControllerSafety on AppController {
   void keepAutomationOff() {
     automationOff = true;
     automationHeldUntil = null;
-    _log('system', '⏸ Автоматика выключена до перезапуска программы');
+    _log('system', tr('safety.automationOffUntilRestart'));
     _changed();
   }
 
@@ -95,6 +95,9 @@ extension AppControllerSafety on AppController {
     j.save();
   }
 
-  static String _delayText(int sec) =>
-      sec % 60 == 0 ? '${sec ~/ 60} мин' : sec < 60 ? '$sec с' : '${sec ~/ 60} мин ${sec % 60} с';
+  static String _delayText(int sec) => sec % 60 == 0
+      ? tr('safety.min', {'arg0': sec ~/ 60})
+      : sec < 60
+      ? tr('app_controller.s', {'arg0': sec})
+      : tr('app_controller.minS', {'arg0': sec ~/ 60, 'arg1': sec % 60});
 }

@@ -1,6 +1,8 @@
 // Settings → «Общее»: how the mark of a click looks (dot, ring, crosshair),
 // its colour and size, and a button to see it on the screen.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../state/app_controller.dart';
@@ -46,7 +48,9 @@ class ClickMarkControl extends StatelessWidget {
             SegmentedButton<String>(
               showSelectedIcon: false,
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: [for (final e in clickMarkShapes.entries) ButtonSegment(value: e.key, label: Text(e.value))],
+              segments: [
+                for (final e in clickMarkShapes.entries) ButtonSegment(value: e.key, label: Text(e.value)),
+              ],
               selected: {s.clickMarkShape},
               onSelectionChanged: (v) => _set(() => s.clickMarkShape = v.first),
             ),
@@ -74,14 +78,15 @@ class ClickMarkControl extends StatelessWidget {
               value: const [8, 10, 14, 20, 28, 40].contains(s.clickMarkSize) ? s.clickMarkSize : null,
               hint: Text('${s.clickMarkSize} px'),
               items: [
-                for (final v in const [8, 10, 14, 20, 28, 40]) DropdownMenuItem(value: v, child: Text('$v px')),
+                for (final v in const [8, 10, 14, 20, 28, 40])
+                  DropdownMenuItem(value: v, child: Text('$v px')),
               ],
               onChanged: (v) {
                 if (v != null) _set(() => s.clickMarkSize = v);
               },
             ),
             IconButton(
-              tooltip: 'Показать отметку в центре экрана',
+              tooltip: tr('click_mark_control.previewMarkerInScreenCenter'),
               icon: const Icon(Icons.visibility_outlined),
               onPressed: _preview,
             ),

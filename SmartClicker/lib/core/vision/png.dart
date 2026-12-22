@@ -1,8 +1,11 @@
 // PNG files: own encoder and decoder (no packages).
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert' show latin1;
 import 'dart:io';
 import 'dart:typed_data';
+
 import '../storage/zip.dart' show crc32;
 import 'bitmap.dart';
 
@@ -76,10 +79,10 @@ Map<String, String> pngText(Uint8List bytes) {
 
 /// Decodes a PNG (8/16-bit, any colour type, not interlaced).
 Bitmap pngDecode(Uint8List bytes) {
-  if (bytes.length < 33) throw const FormatException('это не PNG-картинка');
+  if (bytes.length < 33) throw FormatException(tr('png.invalidPngImage'));
   for (var i = 0; i < 8; i++) {
     if (bytes[i] != _pngMagic[i]) {
-      throw const FormatException('это не PNG-картинка');
+      throw FormatException(tr('png.invalidPngImage'));
     }
   }
   final d = ByteData.sublistView(bytes);
@@ -100,8 +103,7 @@ Bitmap pngDecode(Uint8List bytes) {
         depth = data[8];
         type = data[9];
         if (data[12] != 0) {
-          throw const FormatException(
-              'PNG с чересстрочной развёрткой не поддерживается — пересохраните картинку');
+          throw FormatException(tr('png.interlacedPngIsUnsupportedSave'));
         }
       case 'PLTE':
         palette = data;
@@ -114,15 +116,14 @@ Bitmap pngDecode(Uint8List bytes) {
     pos = start + len + 4;
   }
   if (w <= 0 || h <= 0 || (depth != 8 && depth != 16)) {
-    throw const FormatException(
-        'этот PNG не поддерживается (нужна обычная 8-битная картинка)');
+    throw FormatException(tr('png.unsupportedPngUseAnBit'));
   }
   final channels = const {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[type];
-  if (channels == null) throw const FormatException('повреждённый PNG');
+  if (channels == null) throw FormatException(tr('png.corruptPng'));
   final bpp = channels * (depth ~/ 8);
   final stride = w * bpp;
   final raw = Uint8List.fromList(zlib.decode(idat.takeBytes()));
-  if (raw.length < (stride + 1) * h) throw const FormatException('повреждённый PNG');
+  if (raw.length < (stride + 1) * h) throw FormatException(tr('png.corruptPng'));
   // Undo the row filters in place.
   for (var y = 0; y < h; y++) {
     final row = y * (stride + 1) + 1;

@@ -2,6 +2,8 @@
 // (read_json, write_file…), their contents updated when another program
 // (a neural network) changes them, and editing them right here.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -85,9 +87,9 @@ class _FilesViewState extends State<FilesView> {
       if (cut) bytes = bytes.sublist(0, _maxShown);
       var text = utf8.decode(bytes, allowMalformed: true);
       if (text.startsWith('﻿')) text = text.substring(1);
-      return cut ? '$text\n… (показаны первые ${_maxShown ~/ 1024} КБ)' : text;
+      return cut ? tr('files_view.firstKbShown', {'arg0': text, 'arg1': _maxShown ~/ 1024}) : text;
     } catch (e) {
-      return 'Не удалось прочитать: $e';
+      return tr('files_view.cannotRead', {'arg0': e});
     }
   }
 
@@ -104,11 +106,20 @@ class _FilesViewState extends State<FilesView> {
   String _info(String path) {
     try {
       final s = File(path).statSync();
-      if (s.type == FileSystemEntityType.notFound) return 'файла нет';
+      if (s.type == FileSystemEntityType.notFound) return tr('files_view.fileMissing');
       final t = s.modified;
       String two(int n) => n.toString().padLeft(2, '0');
-      final size = s.size < 1024 ? '${s.size} Б' : '${(s.size / 1024).toStringAsFixed(1)} КБ';
-      return '$size · изменён ${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+      final size = s.size < 1024
+          ? tr('clipboard_screen.b', {'arg0': s.size})
+          : tr('clipboard_screen.kb', {'arg0': (s.size / 1024).toStringAsFixed(1)});
+      return tr('files_view.modified', {
+        'arg0': size,
+        'arg1': two(t.day),
+        'arg2': two(t.month),
+        'arg3': two(t.hour),
+        'arg4': two(t.minute),
+        'arg5': two(t.second),
+      });
     } catch (_) {
       return '';
     }
@@ -119,7 +130,7 @@ class _FilesViewState extends State<FilesView> {
     if (path == null) return;
     final err = widget.app.saveLinkedFile(path, _edit.text);
     if (err != null) {
-      widget.app.notify('Не сохранено', err, level: 'error');
+      widget.app.notify(tr('files_view.notSaved'), err, level: 'error');
       return;
     }
     setState(() => _editing = false);
@@ -131,14 +142,9 @@ class _FilesViewState extends State<FilesView> {
   Widget build(BuildContext context) {
     const muted = Color(0xFF8B92A1);
     if (_files.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
-        child: Text(
-          'Этот скрипт не работает с файлами. Здесь появятся файлы из read_json, write_json, wait_file, '
-          'read_file, write_file и других команд — с содержимым, которое обновляется само, когда файл '
-          'меняет другая программа (например, нейросеть). Справка → «Идеи использования».',
-          style: TextStyle(color: muted, fontSize: 12.5),
-        ),
+        child: Text(tr('files_view.thisScriptDoesNotUse'), style: TextStyle(color: muted, fontSize: 12.5)),
       );
     }
     final sel = _files.firstWhere((f) => f.path == _selected, orElse: () => _files.first);
@@ -157,12 +163,14 @@ class _FilesViewState extends State<FilesView> {
                   selectedTileColor: const Color(0xFF2A2F3A),
                   visualDensity: VisualDensity.compact,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  title: Text(f.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: codeStyle.copyWith(fontSize: 12.5)),
+                  title: Text(
+                    f.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: codeStyle.copyWith(fontSize: 12.5),
+                  ),
                   subtitle: Text(
-                    '${f.uses}${f.line > 0 ? ' · строка ${f.line}' : ''}\n${_info(f.path)}',
+                    '${f.uses}${f.line > 0 ? tr('files_view.line', {'arg0': f.line}) : ''}\n${_info(f.path)}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11, color: muted),
@@ -196,24 +204,31 @@ class _FilesViewState extends State<FilesView> {
           child: Row(
             children: [
               Expanded(
-                child: Text(f.path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: muted)),
+                child: Text(
+                  f.path,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: muted),
+                ),
               ),
               if (_editing) ...[
-                TextButton(onPressed: () => setState(() => _editing = false), child: const Text('Отмена')),
-                FilledButton.tonal(onPressed: _save, child: const Text('Сохранить')),
+                TextButton(
+                  onPressed: () => setState(() => _editing = false),
+                  child: Text(tr('autorun_screen.cancel')),
+                ),
+                FilledButton.tonal(onPressed: _save, child: Text(tr('autorun_screen.save'))),
               ] else ...[
                 TextButton(
                   onPressed: () => setState(() {
-                    _edit.text = text == null ? (f.path.toLowerCase().endsWith('.json') ? '{\n  \n}' : '') : _pretty(f.path, text);
+                    _edit.text = text == null
+                        ? (f.path.toLowerCase().endsWith('.json') ? '{\n  \n}' : '')
+                        : _pretty(f.path, text);
                     _editing = true;
                   }),
-                  child: Text(text == null ? 'Создать' : 'Изменить'),
+                  child: Text(text == null ? tr('files_view.create') : tr('guard_tab.edit')),
                 ),
                 IconButton(
-                  tooltip: 'Показать в папке',
+                  tooltip: tr('files_view.showInFolder'),
                   icon: const Icon(Icons.folder_open, size: 18),
                   onPressed: text == null
                       ? () => widget.app.openFolder(File(f.path).parent.path)
@@ -239,9 +254,7 @@ class _FilesViewState extends State<FilesView> {
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                   child: SelectableText(
-                    text == null
-                        ? 'Файла пока нет — его создаст скрипт или другая программа. Можно создать сразу: «Создать».'
-                        : _pretty(f.path, text),
+                    text == null ? tr('files_view.theScriptOrAnotherProgram') : _pretty(f.path, text),
                     style: text == null
                         ? TextStyle(color: muted, fontSize: 12.5)
                         : codeStyle.copyWith(fontSize: 12.5, height: 1.4),

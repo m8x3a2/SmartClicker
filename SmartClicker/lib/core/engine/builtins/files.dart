@@ -38,27 +38,30 @@ extension ScriptRuntimeBuiltinsFiles on ScriptRuntime {
 
     // Waits until the file changes (or appears); with key: — until that
     // value becomes value: (or anything true, without value:).
-    _def('wait_file', (c) => _explicit(() async {
-      final path = _path(_s(c, c.arg(0), 'wait_file'));
-      final key = c.opt('key');
-      final hasValue = c.named.containsKey('value');
-      final want = c.opt('value');
-      final timeout = _nOr(c, c.opt('timeout'), 0, 'timeout');
-      final interval = math.max(_nOr(c, c.opt('interval'), 1000, 'interval'), 50);
-      final start = _stamp(path);
-      final sw = Stopwatch()..start();
-      while (true) {
-        if (key == null) {
-          if (_stamp(path) != start) return true;
-        } else {
-          final data = _readJsonFile(c, path, 'wait_file', quiet: true);
-          final v = data == null ? null : _jsonAt(data, _s(c, key, 'wait_file'));
-          if (hasValue ? _sameJson(v, want) : truthy(v)) return true;
+    _def(
+      'wait_file',
+      (c) => _explicit(() async {
+        final path = _path(_s(c, c.arg(0), 'wait_file'));
+        final key = c.opt('key');
+        final hasValue = c.named.containsKey('value');
+        final want = c.opt('value');
+        final timeout = _nOr(c, c.opt('timeout'), 0, 'timeout');
+        final interval = math.max(_nOr(c, c.opt('interval'), 1000, 'interval'), 50);
+        final start = _stamp(path);
+        final sw = Stopwatch()..start();
+        while (true) {
+          if (key == null) {
+            if (_stamp(path) != start) return true;
+          } else {
+            final data = _readJsonFile(c, path, 'wait_file', quiet: true);
+            final v = data == null ? null : _jsonAt(data, _s(c, key, 'wait_file'));
+            if (hasValue ? _sameJson(v, want) : truthy(v)) return true;
+          }
+          if (timeout > 0 && sw.elapsedMilliseconds >= timeout) return false;
+          await this.sleep(interval, jitter: false, react: true);
         }
-        if (timeout > 0 && sw.elapsedMilliseconds >= timeout) return false;
-        await this.sleep(interval, jitter: false, react: true);
-      }
-    }));
+      }),
+    );
 
     // export_vars("состояние.json") — the variables of the script right now,
     // for another program (a neural network) to see where the script is.
@@ -66,13 +69,14 @@ extension ScriptRuntimeBuiltinsFiles on ScriptRuntime {
       final path = _path(c.args.isEmpty ? 'state.json' : _s(c, c.arg(0), 'export_vars'));
       _guardWrite(c, 'export_vars', path);
       _writeAtomic(
-          path,
-          const JsonEncoder.withIndent('  ').convert({
-            'script': cfg['main'],
-            'line': c.line,
-            'updated': DateTime.now().toIso8601String(),
-            'vars': variableValues(),
-          }));
+        path,
+        const JsonEncoder.withIndent('  ').convert({
+          'script': cfg['main'],
+          'line': c.line,
+          'updated': DateTime.now().toIso8601String(),
+          'vars': variableValues(),
+        }),
+      );
       return null;
     });
   }
@@ -103,7 +107,7 @@ extension ScriptRuntimeBuiltinsFiles on ScriptRuntime {
       text = f.readAsStringSync();
     } catch (e) {
       if (quiet) return null;
-      c.fail('$fn: не удалось прочитать "$path": $e');
+      c.fail(tr('files.cannotRead', {'arg0': fn, 'arg1': path, 'arg2': e}));
     }
     if (text.startsWith('﻿')) text = text.substring(1); // Notepad's BOM
     if (text.trim().isEmpty) return null;
@@ -111,7 +115,7 @@ extension ScriptRuntimeBuiltinsFiles on ScriptRuntime {
       return jsonDecode(text);
     } on FormatException catch (e) {
       if (quiet) return null; // another program is writing it right now
-      c.fail('$fn: в "$path" не JSON: ${e.message}');
+      c.fail(tr('files.invalidJsonIn', {'arg0': fn, 'arg1': path, 'arg2': e.message}));
     }
   }
 

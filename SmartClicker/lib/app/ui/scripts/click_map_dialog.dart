@@ -1,6 +1,8 @@
 // The "Click map" window: the screenshot of a test run with numbered circles
 // where the script would have clicked, and the list of its actions.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -85,23 +87,31 @@ class _ClickMapViewState extends State<_ClickMapView> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-          child: Row(children: [
-            Expanded(
-              child: Text(
-                'Карта кликов: «${m.script}», тест ${timeStamp(m.at)} — действий ${m.total}'
-                '${m.total > shown ? ' (на карте первые $shown)' : ''}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('click_map_dialog.clickMapForDryRun', {
+                    'arg0': m.script,
+                    'arg1': timeStamp(m.at),
+                    'arg2': m.total,
+                    'arg3': m.total > shown ? tr('click_map_dialog.firstShown', {'arg0': shown}) : '',
+                  }),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-            IconButton(
-                tooltip: 'Закрыть', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-          ]),
+              IconButton(
+                tooltip: tr('clipboard_screen.close'),
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            'Снимок сделан перед первым действием. Красные кружки — клики, нажатия и перетаскивания, '
-            'синие — курсор и колесо. Колесо мыши — увеличить, щелчок по строке справа — показать её точку',
+            tr('click_map_dialog.capturedBeforeTheFirstAction'),
             style: TextStyle(color: mutedText, fontSize: 12),
           ),
         ),
@@ -127,9 +137,7 @@ class _ClickMapViewState extends State<_ClickMapView> {
       child: Center(
         child: AspectRatio(
           aspectRatio: widget.map.w / widget.map.h,
-          child: CustomPaint(
-            painter: _MapPainter(img, _all, widget.map, _selected),
-          ),
+          child: CustomPaint(painter: _MapPainter(img, _all, widget.map, _selected)),
         ),
       ),
     );
@@ -153,14 +161,14 @@ class _ClickMapViewState extends State<_ClickMapView> {
           leading: CircleAvatar(
             radius: 12,
             backgroundColor: a.hasPoint ? color : Colors.transparent,
-            child: Text('${a.n}',
-                style: TextStyle(fontSize: 10, color: a.hasPoint ? Colors.white : color)),
+            child: Text('${a.n}', style: TextStyle(fontSize: 10, color: a.hasPoint ? Colors.white : color)),
           ),
           title: Text(a.what, maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text(
-              '${a.other ? 'строка ${a.line} другого скрипта (run_script)' : 'строка ${a.line}'}'
-              '${a.hasPoint ? ' · ${a.x}, ${a.y}' : ''}',
-              style: const TextStyle(color: mutedText, fontSize: 12)),
+            '${a.other ? tr('click_map_dialog.lineInAnotherScriptRun', {'arg0': a.line}) : tr('click_map_dialog.line', {'arg0': a.line})}'
+            '${a.hasPoint ? ' · ${a.x}, ${a.y}' : ''}',
+            style: const TextStyle(color: mutedText, fontSize: 12),
+          ),
           onTap: () {
             setState(() => _selected = a.n);
             // The line in the editor behind the window (the code view).
@@ -182,8 +190,12 @@ class _MapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final dst = Offset.zero & size;
-    canvas.drawImageRect(image, Offset.zero & Size(map.w.toDouble(), map.h.toDouble()), dst,
-        Paint()..filterQuality = FilterQuality.medium);
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(map.w.toDouble(), map.h.toDouble()),
+      dst,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
     final k = size.width / map.w;
     // Circles keep their size on screen whatever the picture is scaled to.
     const r = 11.0;
@@ -196,21 +208,24 @@ class _MapPainter extends CustomPainter {
       }
       canvas.drawCircle(c, r + 1.5, Paint()..color = Colors.white);
       canvas.drawCircle(
-          c,
-          r,
-          s.press
-              ? (Paint()..color = color)
-              : (Paint()
+        c,
+        r,
+        s.press
+            ? (Paint()..color = color)
+            : (Paint()
                 ..color = color
                 ..style = PaintingStyle.stroke
-                ..strokeWidth = 3));
+                ..strokeWidth = 3),
+      );
       final tp = TextPainter(
         text: TextSpan(
-            text: s.label,
-            style: TextStyle(
-                color: s.press ? Colors.white : color,
-                fontSize: s.label.length > 2 ? 8 : 10,
-                fontWeight: FontWeight.bold)),
+          text: s.label,
+          style: TextStyle(
+            color: s.press ? Colors.white : color,
+            fontSize: s.label.length > 2 ? 8 : 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));

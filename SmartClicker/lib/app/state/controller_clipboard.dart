@@ -32,22 +32,27 @@ extension AppControllerClipboard on AppController {
     final id = ClipHistory.newId();
     if (data.text != null) {
       if (data.text!.trim().isEmpty) return;
-      _addClip(ClipItem(
-          id: id, kind: 'text', text: data.text, bytes: utf8.encode(data.text!).length, at: now));
+      _addClip(
+        ClipItem(id: id, kind: 'text', text: data.text, bytes: utf8.encode(data.text!).length, at: now),
+      );
     } else if (data.files != null) {
       _addClip(ClipItem(id: id, kind: 'files', files: data.files, bytes: 0, at: now));
     } else if (data.image != null) {
       final img = data.image!;
       _clipReading = true;
-      Isolate.run(() => _clipPng(img.w, img.h, img.bgra)).then((png) {
-        final name = '$id.png';
-        Directory(paths.clipboard).createSync(recursive: true);
-        File('${paths.clipboard}${Platform.pathSeparator}$name').writeAsBytesSync(png);
-        _addClip(ClipItem(
-            id: id, kind: 'image', image: name, w: img.w, h: img.h, bytes: png.length, at: now));
-      }).catchError((Object e, StackTrace s) {
-        ErrorJournal.record(e, s, where: 'clipboard picture');
-      }).whenComplete(() => _clipReading = false);
+      Isolate.run(() => _clipPng(img.w, img.h, img.bgra))
+          .then((png) {
+            final name = '$id.png';
+            Directory(paths.clipboard).createSync(recursive: true);
+            File('${paths.clipboard}${Platform.pathSeparator}$name').writeAsBytesSync(png);
+            _addClip(
+              ClipItem(id: id, kind: 'image', image: name, w: img.w, h: img.h, bytes: png.length, at: now),
+            );
+          })
+          .catchError((Object e, StackTrace s) {
+            ErrorJournal.record(e, s, where: 'clipboard picture');
+          })
+          .whenComplete(() => _clipReading = false);
     }
   }
 
@@ -108,7 +113,7 @@ extension AppControllerClipboard on AppController {
           return _ownClip();
       }
     } catch (e) {
-      notify('Буфер обмена', 'Не получилось: $e', level: 'warn');
+      notify(tr('clipboard.clipboard'), tr('clipboard.failed', {'arg0': e}), level: 'warn');
       return false;
     }
   }
@@ -132,7 +137,7 @@ extension AppControllerClipboard on AppController {
       clips.save();
       clipVersion.value++;
     }
-    await _pasteInto(_clipTarget, 'Скопировано: ${_short(i.title)}');
+    await _pasteInto(_clipTarget, tr('clipboard.copied', {'arg0': _short(i.title)}));
   }
 
   /// Several items at once: texts joined by lines; with files or pictures —
@@ -143,7 +148,7 @@ extension AppControllerClipboard on AppController {
         ? _setText(items.map((i) => i.text!).join('\n'))
         : backend.setClipboardFiles([for (final i in items) ..._asFiles(i)]);
     if (!ok) return;
-    await _pasteInto(_clipTarget, 'В буфере ${items.length} шт. — вставьте Ctrl+V');
+    await _pasteInto(_clipTarget, tr('clipboard.itemsInClipboardPasteWith', {'arg0': items.length}));
   }
 
   bool _setText(String t) {
@@ -152,13 +157,17 @@ extension AppControllerClipboard on AppController {
   }
 
   List<String> _asFiles(ClipItem i) => switch (i.kind) {
-        'files' => i.files!,
-        'image' => [clips.imagePath(i)],
-        _ => [_textFile(i)],
-      };
+    'files' => i.files!,
+    'image' => [clips.imagePath(i)],
+    _ => [_textFile(i)],
+  };
 
   String _textFile(ClipItem i) {
-    final p = '${paths.clipboard}${Platform.pathSeparator}текст-${i.id}.txt';
+    final p = tr('clipboard.textTxt', {
+      'arg0': paths.clipboard,
+      'arg1': Platform.pathSeparator,
+      'arg2': i.id,
+    });
     File(p).writeAsStringSync(i.text!);
     return p;
   }
@@ -166,7 +175,7 @@ extension AppControllerClipboard on AppController {
   Future<void> _pasteInto(WindowInfo? target, String noTarget) async {
     _clipTarget = null;
     if (target == null || !backend.focusWindow(target.handle)) {
-      notify('Буфер обмена', noTarget, level: 'ok');
+      notify(tr('clipboard.clipboard'), noTarget, level: 'ok');
       _changed();
       return;
     }
@@ -191,9 +200,11 @@ extension AppControllerClipboard on AppController {
       ..clear()
       ..addAll(items);
     clipQueueTotal = items.length;
-    notify('Очередь вставки',
-        '${items.length} шт.: в нужном окне жмите ${settings.clipKey.toUpperCase()} — вставится следующий',
-        level: 'ok');
+    notify(
+      tr('clipboard.pasteQueue'),
+      tr('clipboard.itemsPressToPasteThe', {'arg0': items.length, 'arg1': settings.clipKey.toUpperCase()}),
+      level: 'ok',
+    );
     _changed();
   }
 
@@ -213,22 +224,29 @@ extension AppControllerClipboard on AppController {
       await _pasteInto(active, '');
       _trashPasted(next);
       final left = clipQueue.length;
-      notify('Очередь вставки',
-          left == 0 ? 'Вставлено всё ($clipQueueTotal)' : 'Вставлено ${clipQueueTotal - left} из $clipQueueTotal');
+      notify(
+        tr('clipboard.pasteQueue'),
+        left == 0
+            ? tr('clipboard.allPasted', {'arg0': clipQueueTotal})
+            : tr('clipboard.pastedOf', {'arg0': clipQueueTotal - left, 'arg1': clipQueueTotal}),
+      );
       return;
     }
     // "One by one": the oldest item is pasted and goes to the trash.
     if (settings.clipOneByOne && !mine) {
       final next = clips.nextInLine;
       if (next == null) {
-        notify('Буфер по очереди', 'Вставлять нечего — история пуста', level: 'warn');
+        notify(tr('clipboard.pasteInOrder'), tr('clipboard.noHistoryToPaste'), level: 'warn');
         return;
       }
       if (!copyClip(next)) return;
       await _pasteInto(active, '');
       _trashPasted(next);
       final left = clips.items.where((i) => !i.pinned).length;
-      notify('Буфер по очереди', 'Вставлено: ${_short(next.title)}. Осталось $left');
+      notify(
+        tr('clipboard.pasteInOrder'),
+        tr('clipboard.pastedRemaining', {'arg0': _short(next.title), 'arg1': left}),
+      );
       return;
     }
     _clipTarget = mine ? _clipTarget : active;

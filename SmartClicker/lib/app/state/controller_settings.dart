@@ -42,7 +42,7 @@ extension AppControllerSettings on AppController {
     settings = s;
     settingsEpoch++;
     saveSettings();
-    notify('Настройки применены', 'Изменено: $changed', level: 'ok');
+    notify(tr('settings.settingsApplied'), tr('settings.changes', {'arg0': changed}), level: 'ok');
   }
 
   /// Puts the settings of [keys] (see `settingsGroups`) back to defaults.

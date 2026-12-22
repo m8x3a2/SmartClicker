@@ -27,10 +27,7 @@ enum _Look {
   bad;
 
   BoxDecoration get decoration => switch (this) {
-    _Look.literal => BoxDecoration(
-      color: const Color(0xFFF2F4F8),
-      borderRadius: BorderRadius.circular(11),
-    ),
+    _Look.literal => BoxDecoration(color: const Color(0xFFF2F4F8), borderRadius: BorderRadius.circular(11)),
     _Look.variable => BoxDecoration(
       color: const Color(0xFFE8833A),
       borderRadius: BorderRadius.circular(11),
@@ -88,16 +85,19 @@ extension _RenderSlotRender on _R {
     } else if (!editing && spec?.kind == PK.choice && spec!.options.containsKey(src.trim())) {
       body = _choice(spec.options, src.trim(), set);
     } else if (!editing && shape is XBool) {
-      body = _choice(code ? const {'true': 'true', 'false': 'false'} : const {'true': 'да', 'false': 'нет'}, src.trim(), set);
+      body = _choice(
+        code
+            ? const {'true': 'true', 'false': 'false'}
+            : {'true': tr('reports.yes'), 'false': tr('reports.no')},
+        src.trim(),
+        set,
+      );
     } else {
       body = _field(src, shape, id, spec, set);
     }
     final helper = live && set != null ? _helper(spec, src, shape, set) : null;
     if (helper != null) {
-      body = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [body, const SizedBox(width: 2), helper],
-      );
+      body = Row(mainAxisSize: MainAxisSize.min, children: [body, const SizedBox(width: 2), helper]);
     }
     if (palette) return body;
     // Values dropped from the palette go into the slot.
@@ -128,11 +128,11 @@ extension _RenderSlotRender on _R {
     final host = ed.widget.host;
     switch (spec?.kind) {
       case PK.picture when host.pictures != null:
-        return _listButton('Выбрать картинку', () => host.pictures!(), set);
+        return _listButton(tr('slot_render.choosePicture'), () => host.pictures!(), set);
       case PK.script when host.scripts != null:
-        return _listButton('Выбрать скрипт', () => host.scripts!(), set);
+        return _listButton(tr('slot_render.chooseScript'), () => host.scripts!(), set);
       case PK.window when host.windows != null:
-        return _listButton('Выбрать из открытых окон', () {
+        return _listButton(tr('autorun_screen.chooseAnOpenWindow'), () {
           final seen = <String>{};
           return [
             for (final (title, _) in host.windows!())
@@ -140,7 +140,7 @@ extension _RenderSlotRender on _R {
           ];
         }, set);
       case PK.process when host.windows != null:
-        return _listButton('Выбрать из запущенных программ', () {
+        return _listButton(tr('slot_render.chooseARunningProgram'), () {
           final seen = <String>{};
           return [
             for (final (_, process) in host.windows!())
@@ -148,14 +148,14 @@ extension _RenderSlotRender on _R {
           ];
         }, set);
       case PK.key when host.captureKey != null:
-        return _tool(Icons.keyboard, 'Нажать клавишу или сочетание', () async {
+        return _tool(Icons.keyboard, tr('slot_render.pressAKeyOrShortcut'), () async {
           final combo = await host.captureKey!(ed.context);
           if (combo != null && combo.isNotEmpty) set(quote(combo));
         });
       case PK.choice:
         final options = spec!.options;
         if (options.containsKey(src.trim())) return null;
-        return _tool(Icons.arrow_drop_down, 'Выбрать', () async {
+        return _tool(Icons.arrow_drop_down, tr('slot_render.select'), () async {
           final v = await ed._menu<String>(_R._lastTap, [
             for (final e in options.entries) ed._item(e.key, e.value, keys: e.key),
           ]);
@@ -170,7 +170,7 @@ extension _RenderSlotRender on _R {
       _tool(Icons.arrow_drop_down, tip, () async {
         final list = items();
         if (list.isEmpty) {
-          ed.widget.host.notify?.call(tip, 'Список пуст');
+          ed.widget.host.notify?.call(tip, tr('scripts.listIsEmpty'));
           return;
         }
         final v = await ed._menu<String>(_R._lastTap, [
@@ -226,9 +226,7 @@ extension _RenderSlotRender on _R {
             final args = [...c.args];
             while (args.length <= i) {
               args.add(
-                spec != null && args.length < spec.params.length
-                    ? spec.params[args.length].def
-                    : 'null',
+                spec != null && args.length < spec.params.length ? spec.params[args.length].def : 'null',
               );
             }
             args[i] = v;
@@ -237,26 +235,28 @@ extension _RenderSlotRender on _R {
     Widget word(String t) => Text(t, style: _ws);
     final pieces = <Widget>[];
     if (code) {
-      pieces.addAll(codePieces(
-        c.name,
-        spec,
-        c.args,
-        word,
-        (i, p) => slot(i < c.args.length ? c.args[i] : '', spec: p, id: '$id/$i', set: setArg(i)),
-        [
-          for (final e in c.named.entries)
-            (
-              e.key,
-              slot(
-                e.value,
-                spec: namedSpec(e.key),
-                id: '$id/n:${e.key}',
-                set: set == null ? null : (v) => set(buildCall(c.name, c.args, {...c.named, e.key: v})),
+      pieces.addAll(
+        codePieces(
+          c.name,
+          spec,
+          c.args,
+          word,
+          (i, p) => slot(i < c.args.length ? c.args[i] : '', spec: p, id: '$id/$i', set: setArg(i)),
+          [
+            for (final e in c.named.entries)
+              (
+                e.key,
+                slot(
+                  e.value,
+                  spec: namedSpec(e.key),
+                  id: '$id/n:${e.key}',
+                  set: set == null ? null : (v) => set(buildCall(c.name, c.args, {...c.named, e.key: v})),
+                ),
               ),
-            ),
-        ],
-        user: user,
-      ));
+          ],
+          user: user,
+        ),
+      );
     } else if (spec == null) {
       pieces.add(word(c.name));
       for (var i = 0; i < c.args.length; i++) {
@@ -264,8 +264,8 @@ extension _RenderSlotRender on _R {
           slot(
             c.args[i],
             spec: PSpec(
-              user != null && i < user.length ? user[i] : 'значение ${i + 1}',
-              'значение для ${c.name}',
+              user != null && i < user.length ? user[i] : tr('block_render.value607', {'arg0': i + 1}),
+              tr('block_render.valueFor', {'arg0': c.name}),
             ),
             id: '$id/$i',
             set: setArg(i),
@@ -294,9 +294,8 @@ extension _RenderSlotRender on _R {
     return _pill(
       color,
       pieces,
-      hint: () => spec != null
-          ? ed._fnHint(spec, code: buildCall(c.name, c.args, c.named))
-          : TextSpan(text: c.name),
+      hint: () =>
+          spec != null ? ed._fnHint(spec, code: buildCall(c.name, c.args, c.named)) : TextSpan(text: c.name),
     );
   }
 
@@ -314,7 +313,7 @@ extension _RenderSlotRender on _R {
     final logic = (opLevels[o.op] ?? 9) <= 1;
     final valueSpec = PSpec(
       'value',
-      logic ? 'условие' : 'значение: число, текст, переменная, результат команды',
+      logic ? tr('slot_render.condition') : tr('block_render.numberTextVariableOrCommand'),
     );
     return _pill(
       _catColor('ops'),
@@ -335,7 +334,10 @@ extension _RenderSlotRender on _R {
       ],
       hint: () => TextSpan(
         children: [
-          TextSpan(text: 'Оператор ${_opLabel(o.op)}\n', style: _BlocksEditorState._hTitle),
+          TextSpan(
+            text: tr('slot_render.operator', {'arg0': _opLabel(o.op)}),
+            style: _BlocksEditorState._hTitle,
+          ),
           TextSpan(text: ed._valueHint(o)),
         ],
       ),
@@ -345,17 +347,17 @@ extension _RenderSlotRender on _R {
   Widget _notBlock(XNot x, String id, ValueChanged<String>? set) => _pill(
     _catColor('ops'),
     [
-      Text(say('не', '!'), style: _ws),
+      Text(say(tr('hints.not'), '!'), style: _ws),
       slot(
         x.operand,
-        spec: const PSpec('condition', 'условие, которое переворачивается'),
+        spec: PSpec('condition', tr('slot_render.conditionToNegate')),
         id: '$id/x',
         set: set == null ? null : (v) => set(buildNot(v)),
       ),
     ],
     hint: () => TextSpan(
       children: [
-        const TextSpan(text: 'не\n', style: _BlocksEditorState._hTitle),
+        TextSpan(text: tr('slot_render.not'), style: _BlocksEditorState._hTitle),
         TextSpan(text: ed._valueHint(x)),
       ],
     ),
@@ -369,12 +371,7 @@ extension _RenderSlotRender on _R {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0x55FFFFFF)),
       ),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 4,
-        runSpacing: 3,
-        children: pieces,
-      ),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 3, children: pieces),
     );
     if (palette) return pill;
     return _HintRegion(ed: ed, content: hint, child: pill);
@@ -384,10 +381,7 @@ extension _RenderSlotRender on _R {
     final label = options[value] ?? value;
     final chip = Container(
       padding: const EdgeInsets.fromLTRB(8, 2, 2, 2),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF2F4F8),
-        borderRadius: BorderRadius.circular(11),
-      ),
+      decoration: BoxDecoration(color: const Color(0xFFF2F4F8), borderRadius: BorderRadius.circular(11)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -414,7 +408,7 @@ extension _RenderSlotRender on _R {
 
   InlineSpan _slotHint(PSpec? p, String src, XShape shape) {
     final title = p == null
-        ? 'значение'
+        ? tr('slot_render.value')
         : p.label.isNotEmpty
         ? '${p.label} (${p.name})'
         : p.name;
@@ -425,17 +419,13 @@ extension _RenderSlotRender on _R {
       children: [
         TextSpan(text: '$title\n', style: _BlocksEditorState._hTitle),
         TextSpan(text: p?.hint ?? ''),
-        if (_R._explain(src, p) case final e?)
-          TextSpan(text: '\n$e', style: _BlocksEditorState._hMuted),
+        if (_R._explain(src, p) case final e?) TextSpan(text: '\n$e', style: _BlocksEditorState._hMuted),
         if (path != null)
           WidgetSpan(
             child: _Picture(path: path, name: (shape as XStr).value),
           ),
         if (live && p != null)
-          const TextSpan(
-            text: '\nПравая кнопка — ввести как код или подставить переменную',
-            style: _BlocksEditorState._hMuted,
-          ),
+          TextSpan(text: tr('slot_render.rightClickToEnterCode'), style: _BlocksEditorState._hMuted),
       ],
     );
   }

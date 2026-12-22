@@ -1,6 +1,7 @@
 // Checks a script before a run: syntax, unknown names, missing pictures,
 // endless loops without a pause.
 
+import '../../app/l10n/l10n.dart';
 import 'ask_scan.dart';
 import 'ast.dart';
 import 'parser.dart';
@@ -19,7 +20,7 @@ class Issue {
   const Issue(this.line, this.message, {this.error = true});
 
   @override
-  String toString() => 'Строка $line: $message';
+  String toString() => tr('run.line263', {'arg0': line, 'arg1': message});
 }
 
 /// What the checker needs to know about the world around the script.
@@ -45,10 +46,8 @@ class CheckContext {
   });
 }
 
-
 /// camelCase -> snake_case, so both spellings of a built-in are matched.
-String _snake(String name) => name.replaceAllMapped(
-    RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+String _snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
 
 /// Finds mistakes that can be seen without running the script: syntax,
 /// unknown functions and names, missing pictures and scripts, endless loops
@@ -87,11 +86,9 @@ class _Checker {
   final _callees = Set<Ident>.identity();
   final _withBlock = Set<Call>.identity(); // calls of `with_window(...) { }`
 
-  static String? _literal(Expr? e) =>
-      e is Lit && e.value is String ? e.value as String : null;
+  static String? _literal(Expr? e) => e is Lit && e.value is String ? e.value as String : null;
 
-  static String? _calleeName(Call c) =>
-      c.callee is Ident ? _snake((c.callee as Ident).name) : null;
+  static String? _calleeName(Call c) => c.callee is Ident ? _snake((c.callee as Ident).name) : null;
 
   // --------------------------------------------------------------- pass 1
 
@@ -180,18 +177,15 @@ class _Checker {
         switch (n) {
           case Ident():
             if (_callees.contains(n) || _defined(n.name)) break;
-            issues.add(Issue(n.line,
-                "неизвестное имя '${n.name}' — переменная нигде не задаётся${_hint(n.name)}"));
+            issues.add(
+              Issue(n.line, tr('checker.unknownNameNoVariableWith', {'arg0': n.name, 'arg1': _hint(n.name)})),
+            );
           case Call():
             _call(n);
           case Binary(op: '==' || '!='):
             for (final side in [n.l, n.r]) {
               if (side is Call && _calleeName(side) == 'read_text') {
-                issues.add(Issue(
-                    n.line,
-                    'read_text(...) ${n.op} "..." почти никогда не совпадёт точно: '
-                    'распознавание ошибается в мелочах. Используйте similar(текст, "…"), text_in или wait_text',
-                    error: false));
+                issues.add(Issue(n.line, tr('checker.readTextMayFailDue', {'arg0': n.op}), error: false));
               }
             }
           case Repeat(count: null):
@@ -208,46 +202,43 @@ class _Checker {
   void _call(Call n) {
     if (n.callee case Ident(:final name)) {
       if (!_defined(name)) {
-        issues.add(Issue(n.line, "неизвестная функция '$name'${_hint(name)}"));
+        issues.add(Issue(n.line, tr('checker.unknownFunction', {'arg0': name, 'arg1': _hint(name)})));
         return;
       }
     }
     final name = _calleeName(n);
     if (scopedCalls.contains(name) && !_withBlock.contains(n)) {
-      issues.add(Issue(
-          n.line,
-          '$name пишется с блоком в фигурных скобках на той же строке: '
-          '$name("окно") { ... } — без блока не действует'));
+      issues.add(Issue(n.line, tr('checker.requiresABlockOnThe', {'arg0': name, 'arg1': name})));
     }
     if (name == 'ask' && !known.contains(name) && askOfCall(n) == null) {
-      issues.add(Issue(
-          n.line,
-          'ask: вопрос не покажется перед запуском — текст вопроса, значение по умолчанию '
-          'и options должны быть записаны как есть ("Сколько?", 10, ["а", "б"]), '
-          'а не вычисляться. Скрипт получит значение по умолчанию',
-          error: false));
+      issues.add(Issue(n.line, tr('checker.askRequiresALiteralQuestion'), error: false));
     }
     final arg = n.args.isEmpty ? null : _literal(n.args.first);
     if (name == null || arg == null || known.contains(name)) return;
-    if (pictureReaders.contains(name) &&
-        !made.contains(arg.toLowerCase()) &&
-        !ctx.imageExists(arg)) {
-      issues.add(Issue(n.line,
-          'картинки "$arg" нет в папке files — вырежьте её (Инструменты → Выделить область) '
-          'и сохраните под этим именем'));
+    if (pictureReaders.contains(name) && !made.contains(arg.toLowerCase()) && !ctx.imageExists(arg)) {
+      issues.add(Issue(n.line, tr('checker.pictureIsMissingFromFiles', {'arg0': arg})));
     }
     if ((name == 'run_script' || name == 'use') && ctx.scriptSource(arg) == null) {
-      issues.add(Issue(n.line, 'скрипта "$arg" нет'));
+      issues.add(Issue(n.line, tr('checker.scriptNotFound', {'arg0': arg})));
     } else if (name == 'run_script' || name == 'use') {
       final same = ambiguousScriptName(arg, ctx.scriptNames);
       if (same.isNotEmpty) {
         final runs = resolveScriptName(arg, ctx.scriptNames);
-        issues.add(Issue(
+        issues.add(
+          Issue(
             n.line,
-            '$name("$arg"): так называются несколько скриптов — '
-            '${same.map((s) => '"$s"').join(', ')}; будет ${name == 'use' ? 'подключён' : 'запущен'} "$runs". '
-            'Напишите путь полностью: $name("$runs")',
-            error: false));
+            tr('checker.matchesSeveralScriptsWillBe', {
+              'arg0': name,
+              'arg1': arg,
+              'arg2': same.map((s) => '"$s"').join(', '),
+              'arg3': name == 'use' ? tr('checker.imported') : tr('checker.run'),
+              'arg4': runs,
+              'arg5': name,
+              'arg6': runs,
+            }),
+            error: false,
+          ),
+        );
       }
     }
   }
@@ -266,8 +257,7 @@ class _Checker {
           if (name == null ||
               functions.contains(name) || // own function: may wait inside
               name.startsWith('wait') ||
-              const {'sleep', 'delay', 'exit', 'stop', 'run_script', 'pause'}
-                  .contains(name) ||
+              const {'sleep', 'delay', 'exit', 'stop', 'run_script', 'pause'}.contains(name) ||
               n.named.containsKey('timeout')) {
             calm = true;
           }
@@ -276,11 +266,7 @@ class _Checker {
       }
     });
     if (!calm) {
-      issues.add(Issue(
-          loop.line,
-          'бесконечный цикл без паузы — добавьте внутрь wait(), иначе он будет '
-          'кликать тысячи раз в секунду',
-          error: false));
+      issues.add(Issue(loop.line, tr('checker.loopWithoutADelayAdd'), error: false));
     }
   }
 
@@ -289,7 +275,7 @@ class _Checker {
     final all = {...known, ...ctx.builtins}; // own names win a tie
     final lower = name.toLowerCase();
     for (final c in all) {
-      if (c.toLowerCase() == lower) return ' — может быть, $c?';
+      if (c.toLowerCase() == lower) return tr('checker.didYouMean', {'arg0': c});
     }
     String? best;
     var bestD = name.length <= 4 ? 2 : 3;
@@ -301,7 +287,7 @@ class _Checker {
         best = c;
       }
     }
-    return best == null ? '' : ' — может быть, $best?';
+    return best == null ? '' : tr('checker.didYouMean', {'arg0': best});
   }
 
   static int _distance(String a, String b) {
@@ -310,8 +296,7 @@ class _Checker {
       final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
       for (var j = 1; j <= b.length; j++) {
         final cost = a[i - 1] == b[j - 1] ? 0 : 1;
-        cur[j] = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost]
-            .reduce((x, y) => x < y ? x : y);
+        cur[j] = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost].reduce((x, y) => x < y ? x : y);
       }
       prev = cur;
     }

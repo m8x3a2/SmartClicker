@@ -105,10 +105,19 @@ extension AppControllerGuard on AppController {
     switch (s.act) {
       case GuardDo.stopAndClose:
         final left = r.maxPerHour - r.restarts.length;
-        _log('warn', '🛡 Сторож: ${s.why} — останавливаю «${r.script}»'
-            '${r.launch.trim().isEmpty ? '' : ', перезапускаю (ещё можно $left раз за час)'}');
-        notify('Сторож', '${s.why}. ${r.launch.trim().isEmpty ? 'Скрипт остановлен' : 'Перезапускаю программу и скрипт'}',
-            level: 'warn');
+        _log(
+          'warn',
+          tr('guard.watchdogStopping', {
+            'arg0': s.why,
+            'arg1': r.script,
+            'arg2': r.launch.trim().isEmpty ? '' : tr('guard.restartingMoreAllowedThisHour', {'arg0': left}),
+          }),
+        );
+        notify(
+          tr('guard.watchdog'),
+          '${s.why}. ${r.launch.trim().isEmpty ? tr('guard.scriptStopped') : tr('guard.restartingProgramAndScript')}',
+          level: 'warn',
+        );
         if (isRunning && _runScript == r.script) {
           _guardStopping.add(r);
           stop();
@@ -116,26 +125,30 @@ extension AppControllerGuard on AppController {
         if (backend.processes().any((p) => p.toLowerCase() == name)) {
           final guarded = protectedProcess(name);
           if (guarded != null) {
-            _log('error', '🛡 Сторож: $guarded — часть Windows или SmartClicker, закрывать не буду');
+            _log('error', tr('guard.watchdogIsAProtectedWindows', {'arg0': guarded}));
           } else {
             backend.killProcess(name);
           }
         }
         saveGuardRules(); // the restart is counted
       case GuardDo.launch:
-        _log('system', '🛡 Сторож: запускаю ${r.launch}');
+        _log('system', tr('guard.watchdogLaunching', {'arg0': r.launch}));
         _guardLaunch(r.launch.trim());
       case GuardDo.runScript:
         if (!store.exists(r.script)) {
-          notify('Сторож', 'Скрипт «${r.script}» не найден — не запущен', level: 'warn');
+          notify(tr('guard.watchdog'), tr('guard.scriptNotFound', {'arg0': r.script}), level: 'warn');
           _guardArmed.remove(r);
           return;
         }
-        notify('Сторож', '${s.why} — запускаю «${r.script}» снова');
-        runByName(r.script, reason: '🛡 Сторож: ${s.why}', via: 'guard');
+        notify(tr('guard.watchdog'), tr('guard.restarting', {'arg0': s.why, 'arg1': r.script}));
+        runByName(r.script, reason: tr('guard.watchdog157', {'arg0': s.why}), via: 'guard');
       case GuardDo.giveUp:
-        _log('error', '🛡 Сторож сдался: ${s.why}');
-        notify('Сторож сдался', '${s.why}. «${r.script}» не перезапускается', level: 'error');
+        _log('error', tr('guard.watchdogStoppedRetrying', {'arg0': s.why}));
+        notify(
+          tr('guard.watchdogStoppedRetrying159'),
+          tr('guard.notRestarting', {'arg0': s.why, 'arg1': r.script}),
+          level: 'error',
+        );
         _guardArmed.remove(r);
         saveGuardRules();
     }
@@ -146,12 +159,11 @@ extension AppControllerGuard on AppController {
   void _guardLaunch(String path) {
     if (!Platform.isWindows) return;
     Process.start('cmd', ['/c', 'start', '', path], mode: ProcessStartMode.detached).catchError((Object e) {
-      _log('error', '🛡 Сторож: не удалось запустить $path: $e');
+      _log('error', tr('guard.watchdogCouldNotStart', {'arg0': path, 'arg1': e}));
       return Process.start('cmd', ['/c', 'rem']);
     });
   }
 
   /// The system "open file" window for the program to start again.
-  String? pickGuardProgram() =>
-      backend.pickFile(save: false, title: 'Какую программу запускать снова', ext: '*');
+  String? pickGuardProgram() => backend.pickFile(save: false, title: tr('guard.programToRestart'), ext: '*');
 }

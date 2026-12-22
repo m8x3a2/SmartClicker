@@ -14,26 +14,27 @@ class PictureUse {
 
 extension AppControllerPictures on AppController {
   /// The text of a script as the user sees it (unsaved changes included).
-  String _scriptText(String name) =>
-      name == current ? editor.text : (buffers[name] ?? store.read(name));
+  String _scriptText(String name) => name == current ? editor.text : (buffers[name] ?? store.read(name));
 
   /// Scripts that mention picture [name], with the lines.
   List<PictureUse> pictureUses(String name) => [
-        for (final s in scripts)
-          if (findPictureRefs(_scriptText(s), name) case final refs when refs.isNotEmpty)
-            PictureUse(s, refs, unsaved: isUnsaved(s)),
-      ];
+    for (final s in scripts)
+      if (findPictureRefs(_scriptText(s), name) case final refs when refs.isNotEmpty)
+        PictureUse(s, refs, unsaved: isUnsaved(s)),
+  ];
 
   /// Renames the picture file and, with [fix], the name in every script
   /// (on disk and in unsaved text). Returns an error or null.
   String? renamePicture(String old, String name, {required bool fix}) {
     final from = File(imagePath(old)), to = File(imagePath(name));
-    if (!from.existsSync()) return 'Картинки «$old» нет';
-    if (to.existsSync() && !samePictureName(old, name)) return 'Картинка «$name» уже есть';
+    if (!from.existsSync()) return tr('pictures.missingPicture', {'arg0': old});
+    if (to.existsSync() && !samePictureName(old, name)) {
+      return tr('pictures.pictureAlreadyExists', {'arg0': name});
+    }
     try {
       from.renameSync(to.path);
     } catch (e) {
-      return 'Не получилось переименовать: $e';
+      return tr('pictures.renameFailed', {'arg0': e});
     }
     if (fix) {
       for (final s in scripts) {
@@ -60,7 +61,7 @@ extension AppControllerPictures on AppController {
     try {
       trash.put('picture', name, imagePath(name));
     } catch (e) {
-      return 'Не получилось удалить: $e';
+      return tr('pictures.deleteFailed', {'arg0': e});
     }
     picturesChanged.value++;
     return null;
@@ -82,9 +83,13 @@ extension AppControllerPictures on AppController {
     _pictureToReplace = null;
     try {
       File(imagePath(name)).writeAsBytesSync(pngEncode(shot, text: originText(x, y, shot.w, shot.h)));
-      notify('Картинка заменена', '«$name»: ${shot.w} × ${shot.h} px. Скрипты менять не нужно', level: 'ok');
+      notify(
+        tr('pictures.pictureReplaced'),
+        tr('pictures.pxNoScriptChangesRequired', {'arg0': name, 'arg1': shot.w, 'arg2': shot.h}),
+        level: 'ok',
+      );
     } catch (e) {
-      notify('Картинка не заменена', '$e', level: 'warn');
+      notify(tr('pictures.pictureUnchanged'), '$e', level: 'warn');
     }
     picturesChanged.value++;
     return true;

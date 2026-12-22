@@ -1,3 +1,5 @@
+import '../../app/l10n/l10n.dart';
+
 // Rules "start a script when a file changes" (a neural network wrote a
 // task) and their checking: pure logic, no timers and no disk — the caller
 // passes the state of the files.
@@ -42,36 +44,35 @@ class FileRule {
   });
 
   factory FileRule.fromJson(Map j) => FileRule(
-        script: '${j['script']}',
-        path: '${j['path'] ?? ''}',
-        key: '${j['key'] ?? ''}',
-        mode: FileRunMode.values.firstWhere((m) => m.name == j['mode'],
-            orElse: () => FileRunMode.ask),
-        minGapSec: (j['minGapSec'] as num?)?.toInt().clamp(0, 86400) ?? 30,
-        enabled: j['enabled'] != false,
-        lastRun: DateTime.tryParse('${j['lastRun']}'),
-      );
+    script: '${j['script']}',
+    path: '${j['path'] ?? ''}',
+    key: '${j['key'] ?? ''}',
+    mode: FileRunMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => FileRunMode.ask),
+    minGapSec: (j['minGapSec'] as num?)?.toInt().clamp(0, 86400) ?? 30,
+    enabled: j['enabled'] != false,
+    lastRun: DateTime.tryParse('${j['lastRun']}'),
+  );
 
   Map<String, Object?> toJson() => {
-        'script': script,
-        'path': path,
-        'key': key,
-        'mode': mode.name,
-        'minGapSec': minGapSec,
-        'enabled': enabled,
-        'lastRun': lastRun?.toIso8601String(),
-      };
+    'script': script,
+    'path': path,
+    'key': key,
+    'mode': mode.name,
+    'minGapSec': minGapSec,
+    'enabled': enabled,
+    'lastRun': lastRun?.toIso8601String(),
+  };
 
   String describe() {
     final when = key.isEmpty
-        ? 'когда меняется «$path»'
-        : 'когда в «$path» значение «$key» становится «да»';
+        ? tr('file_watch.whenChanges', {'arg0': path})
+        : tr('file_watch.whenInBecomesTrue', {'arg0': path, 'arg1': key});
     final how = switch (mode) {
-      FileRunMode.ask => '; сначала спросить',
-      FileRunMode.test => '; в тестовом режиме (без кликов)',
+      FileRunMode.ask => tr('file_watch.askFirst'),
+      FileRunMode.test => tr('file_watch.dryRun'),
       FileRunMode.run => '',
     };
-    return '$when$how; не чаще раза в $minGapSec с';
+    return tr('file_watch.atMostOnceEveryS', {'arg0': when, 'arg1': how, 'arg2': minGapSec});
   }
 }
 

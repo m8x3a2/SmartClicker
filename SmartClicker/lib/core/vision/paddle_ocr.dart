@@ -8,6 +8,8 @@
 // models and the tuned constants come from the author's Comic Translate
 // Screen project (Apache-2.0).
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -42,9 +44,9 @@ class PaddleOcr {
 
   /// Files that are still missing in [dir].
   static List<String> missing(String dir) => [
-        for (final f in [paddleRuntime, paddleDetModel, paddleRecModel, paddleDict])
-          if (!File(_p(dir, f)).existsSync()) f,
-      ];
+    for (final f in [paddleRuntime, paddleDetModel, paddleRecModel, paddleDict])
+      if (!File(_p(dir, f)).existsSync()) f,
+  ];
 
   static bool installed(String dir) => missing(dir).isEmpty;
 
@@ -54,8 +56,7 @@ class PaddleOcr {
     if (cached != null) return cached;
     final lost = missing(dir);
     if (lost.isNotEmpty) {
-      throw OrtException('точное распознавание (PaddleOCR) не установлено — '
-          'откройте «Инструменты» → «Картинки и текст» и нажмите «Установить PaddleOCR»');
+      throw OrtException(tr('paddle_ocr.paddleocrIsNotInstalledOpen'));
     }
     final ort = Ort.open(_p(dir, paddleRuntime));
     final threads = math.max(1, math.min(4, Platform.numberOfProcessors));
@@ -241,8 +242,7 @@ Float32List toPlanes(Bitmap img, int x, int y, int w, int h, int outW, int outH,
 
 /// Greedy CTC decoding of [t] steps x [c] classes with a Paddle dictionary
 /// (class 0 is "blank", the class after the dictionary is a space).
-({String text, double confidence}) ctcDecode(
-    Float32List probs, int t, int c, List<String> dict) {
+({String text, double confidence}) ctcDecode(Float32List probs, int t, int c, List<String> dict) {
   final text = StringBuffer();
   var sum = 0.0, count = 0, last = -1;
   for (var step = 0; step < t; step++) {

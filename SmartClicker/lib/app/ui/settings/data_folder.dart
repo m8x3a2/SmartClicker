@@ -1,6 +1,8 @@
 // Settings → "Data folder": where scripts, pictures and settings are kept,
 // and the questions asked when they move to another folder.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/storage/storage.dart';
@@ -9,22 +11,24 @@ import '../widgets/page_parts.dart';
 
 /// "12 КБ", "3.4 МБ", "1.2 ГБ".
 String sizeText(int bytes) {
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).ceil()} КБ';
-  if (bytes < 1024 * 1024 * 1024) return '${(bytes / 1048576).toStringAsFixed(1)} МБ';
-  return '${(bytes / 1073741824).toStringAsFixed(1)} ГБ';
+  if (bytes < 1024 * 1024) return tr('clipboard_screen.kb', {'arg0': (bytes / 1024).ceil()});
+  if (bytes < 1024 * 1024 * 1024) {
+    return tr('clipboard_screen.mb', {'arg0': (bytes / 1048576).toStringAsFixed(1)});
+  }
+  return tr('data_folder.gb', {'arg0': (bytes / 1073741824).toStringAsFixed(1)});
 }
 
 /// Text under the current data folder: where it is and why.
 String dataFolderHint(AppController app) {
   final loc = app.paths.location;
   final where = switch (loc.kind) {
-    DataKind.standard => 'стандартная папка Windows',
-    DataKind.chosen => 'выбрана в настройках',
-    DataKind.portable => 'рядом с программой — всё на флешке или в одной папке',
+    DataKind.standard => tr('data_folder.windowsDefault'),
+    DataKind.chosen => tr('data_folder.customFolder'),
+    DataKind.portable => tr('data_folder.portableFolderBesideTheApp'),
   };
   final lost = loc.unreachable == null
       ? ''
-      : '\nВыбранная папка ${loc.unreachable} сейчас недоступна — используется стандартная.';
+      : tr('data_folder.cannotAccessRightNow', {'arg0': loc.unreachable});
   return '${app.paths.base}  ($where)$lost';
 }
 
@@ -32,17 +36,20 @@ String dataFolderHint(AppController app) {
 /// then moves it; the program restarts after that.
 Future<void> chooseDataFolder(BuildContext context, AppController app, {String? target}) async {
   if (app.busy) {
-    app.notify('Папка с данными', 'Сначала остановите скрипт или запись', level: 'warn');
+    app.notify(tr('data_folder.dataFolder'), tr('data.stopTheScriptOrRecording'), level: 'warn');
     return;
   }
   String? to = target;
   if (to == null) {
-    final picked = app.backend.pickFolder(title: 'Папка для данных SmartClicker', start: app.paths.base);
+    final picked = app.backend.pickFolder(
+      title: tr('data_folder.smartclickerDataFolder'),
+      start: app.paths.base,
+    );
     if (picked == null) return;
     to = dataDirFor(picked);
   }
   if (samePath(to, app.paths.base)) {
-    app.notify('Папка с данными', 'Это и есть текущая папка');
+    app.notify(tr('data_folder.dataFolder'), tr('data_folder.alreadyUsingThisFolder'));
     return;
   }
   if (!context.mounted) return;
@@ -55,12 +62,14 @@ Future<void> chooseDataFolder(BuildContext context, AppController app, {String? 
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const AlertDialog(
-      content: Row(children: [
-        SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
-        SizedBox(width: 16),
-        Text('Переношу данные…'),
-      ]),
+    builder: (_) => AlertDialog(
+      content: Row(
+        children: [
+          SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+          SizedBox(width: 16),
+          Text(tr('data_folder.movingData')),
+        ],
+      ),
     ),
   );
   final err = await app.changeDataFolderTo(to, mode);
@@ -70,7 +79,7 @@ Future<void> chooseDataFolder(BuildContext context, AppController app, {String? 
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Папка не изменена'),
+        title: Text(tr('data_folder.dataFolderUnchanged')),
         content: Text(err),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
       ),
@@ -87,43 +96,55 @@ class _MoveDialog extends StatelessWidget {
     final existing = looksLikeData(to);
     final size = measureData(from);
     return AlertDialog(
-      title: const Text('Сменить папку с данными'),
+      title: Text(tr('data_folder.changeDataFolder')),
       content: SizedBox(
         width: 520,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Сейчас: $from\nНовая: $to'),
+            Text(tr('data_folder.currentNew', {'arg0': from, 'arg1': to})),
             const SizedBox(height: 12),
             if (existing)
-              Text('В новой папке уже есть данные SmartClicker (скриптов: ${scriptCount(to)}). '
-                  'Можно перейти на них — текущие данные останутся на месте.')
+              Text(tr('data_folder.theNewFolderAlreadyHas', {'arg0': scriptCount(to)}))
             else ...[
-              Text('Скрипты, картинки, заметки, настройки, история и отчёты: ${size.files} файлов, ${sizeText(size.bytes)}.'),
+              Text(
+                tr('data_folder.scriptsPicturesNotesSettingsHistory', {
+                  'arg0': size.files,
+                  'arg1': sizeText(size.bytes),
+                }),
+              ),
               const SizedBox(height: 8),
-              const Text('• Перенести — скопировать, проверить, что всё на месте, и только потом удалить старое.\n'
-                  '• Скопировать — старые данные останутся, программа будет работать с новыми.\n'
-                  '• Начать заново — новая папка пустая, старые данные останутся.'),
+              Text(tr('data_folder.moveVerifiesTheCopyBefore')),
             ],
             const SizedBox(height: 8),
-            const Text('Несохранённые скрипты будут сохранены. После этого программа перезапустится.',
-                style: TextStyle(color: mutedText, fontSize: 12.5)),
+            Text(
+              tr('data_folder.unsavedScriptsWillBeSaved'),
+              style: TextStyle(color: mutedText, fontSize: 12.5),
+            ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('autorun_screen.cancel'))),
         if (existing)
           FilledButton(
-              onPressed: () => Navigator.pop(context, DataMove.use), child: const Text('Перейти на них'))
+            onPressed: () => Navigator.pop(context, DataMove.use),
+            child: Text(tr('data_folder.useExistingData')),
+          )
         else ...[
           TextButton(
-              onPressed: () => Navigator.pop(context, DataMove.fresh), child: const Text('Начать заново')),
+            onPressed: () => Navigator.pop(context, DataMove.fresh),
+            child: Text(tr('data_folder.startFresh')),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(context, DataMove.copy), child: const Text('Скопировать')),
+            onPressed: () => Navigator.pop(context, DataMove.copy),
+            child: Text(tr('data_folder.copy')),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, DataMove.move), child: const Text('Перенести')),
+            onPressed: () => Navigator.pop(context, DataMove.move),
+            child: Text(tr('data_folder.move')),
+          ),
         ],
       ],
     );

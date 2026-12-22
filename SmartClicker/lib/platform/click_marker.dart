@@ -1,11 +1,17 @@
 // The mark of a click shown on the screen just before it (setting «Показывать
 // место клика», the ghost): a dot, a ring or a crosshair. Pure drawing.
 
+import '../app/l10n/l10n.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Shapes of the click mark, as stored in the settings.
-const clickMarkShapes = {'dot': 'Точка', 'ring': 'Кольцо', 'cross': 'Перекрестие'};
+Map<String, String> get clickMarkShapes => {
+  'dot': tr('click_marker.dot'),
+  'ring': tr('click_marker.ring'),
+  'cross': tr('click_marker.crosshair'),
+};
 
 /// Side of the square picture for a mark of [size] px (the diameter of the
 /// dot, the radius of the ring, the arm of the crosshair).

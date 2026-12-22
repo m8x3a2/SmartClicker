@@ -1,6 +1,8 @@
 // "Share a script" (what goes into the archive) and "Import from ZIP" (what
 // will be added, clashing names, commands that can do harm).
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/lang/line_diff.dart';
@@ -14,7 +16,7 @@ Future<void> shareScriptDialog(BuildContext context, AppController app, String s
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Поделиться «$script»'),
+      title: Text(tr('share_dialogs.share', {'arg0': script})),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -22,23 +24,20 @@ Future<void> shareScriptDialog(BuildContext context, AppController app, String s
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Один ZIP-файл, который можно отправить другу. '
-                'У него: «Скрипты» → ⋮ → «Импорт из ZIP…».',
-              ),
+              Text(tr('share_dialogs.aSingleZipWithThis')),
               const SizedBox(height: 12),
               for (final s in plan.scripts)
                 _row(
                   Icons.description_outlined,
                   s,
-                  s == script ? 'сам скрипт' : 'нужен ему (run_script или use)',
+                  s == script ? tr('share_dialogs.mainScript') : tr('share_dialogs.requiredByRunScriptOr'),
                 ),
-              for (final p in plan.pictures) _row(Icons.image_outlined, p, 'картинка'),
+              for (final p in plan.pictures) _row(Icons.image_outlined, p, tr('share_dialogs.picture')),
               for (final p in plan.missing)
                 _row(
                   Icons.image_not_supported_outlined,
                   p,
-                  'картинки нет в папке files — не попадёт',
+                  tr('share_dialogs.missingFromFilesExcluded'),
                   color: t.colorScheme.error,
                 ),
             ],
@@ -46,11 +45,11 @@ Future<void> shareScriptDialog(BuildContext context, AppController app, String s
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('autorun_screen.cancel'))),
         FilledButton.icon(
           onPressed: () => Navigator.pop(ctx, true),
           icon: const Icon(Icons.save_alt),
-          label: const Text('Сохранить ZIP…'),
+          label: Text(tr('share_dialogs.saveZip')),
         ),
       ],
     ),
@@ -94,31 +93,32 @@ class _ImportDialogState extends State<_ImportDialog> {
     final t = Theme.of(context);
     final copy = out.copied.contains(i.name) ? out.scriptNames[i.name] : null;
     final status = !i.exists
-        ? Text('новый', style: TextStyle(fontSize: 12, color: t.colorScheme.primary))
+        ? Text(tr('share_dialogs.new'), style: TextStyle(fontSize: 12, color: t.colorScheme.primary))
         : copy != null
         ? Tooltip(
-            message:
-                'Такой же, как ваш, но запускает переименованный скрипт или картинку '
-                'из архива — поэтому добавится копией с исправленными именами',
+            message: tr('share_dialogs.aCopyWithUpdatedReferences'),
             child: Text(
-              'такой же → копия «$copy»',
+              tr('share_dialogs.duplicateCopyAs', {'arg0': copy}),
               style: TextStyle(fontSize: 12, color: t.colorScheme.tertiary),
             ),
           )
         : i.same
-        ? const Text('уже есть, такой же', style: TextStyle(fontSize: 12, color: Colors.grey))
+        ? Text(tr('share_dialogs.alreadyPresent'), style: TextStyle(fontSize: 12, color: Colors.grey))
         : DropdownButton<ImportAction>(
             value: i.action,
             isDense: true,
             underline: const SizedBox.shrink(),
             style: TextStyle(fontSize: 12, color: t.colorScheme.tertiary),
-            items: const [
+            items: [
               DropdownMenuItem(
                 value: ImportAction.rename,
-                child: Text('имя занято → добавить как «… (импорт)»'),
+                child: Text(tr('share_dialogs.nameTakenAddACopy')),
               ),
-              DropdownMenuItem(value: ImportAction.skip, child: Text('имя занято → оставить свой')),
-              DropdownMenuItem(value: ImportAction.replace, child: Text('имя занято → заменить свой')),
+              DropdownMenuItem(value: ImportAction.skip, child: Text(tr('share_dialogs.nameTakenKeepMine'))),
+              DropdownMenuItem(
+                value: ImportAction.replace,
+                child: Text(tr('share_dialogs.nameTakenReplaceMine')),
+              ),
             ],
             onChanged: (a) => setState(() => i.action = a ?? ImportAction.rename),
           );
@@ -130,18 +130,22 @@ class _ImportDialogState extends State<_ImportDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '${i.name}${!i.picture && i.name == plan.archive.main ? '  (главный)' : ''}',
+              '${i.name}${!i.picture && i.name == plan.archive.main ? tr('share_dialogs.main') : ''}',
               overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(width: 8),
           if (!i.picture && i.exists && !i.same)
             IconButton(
-              tooltip: 'Различия: ваш скрипт и скрипт из архива',
+              tooltip: tr('share_dialogs.compareYourScriptWithThe'),
               icon: const Icon(Icons.difference_outlined, size: 18),
               visualDensity: VisualDensity.compact,
               onPressed: () => showScriptDiff(
-                  context, i.name, plan.mine(i.name) ?? '', plan.archive.scripts[i.name] ?? ''),
+                context,
+                i.name,
+                plan.mine(i.name) ?? '',
+                plan.archive.scripts[i.name] ?? '',
+              ),
             ),
           status,
         ],
@@ -155,7 +159,11 @@ class _ImportDialogState extends State<_ImportDialog> {
     final out = resolveImport(plan);
     final adds = out.scripts.length + out.pictures.length;
     return AlertDialog(
-      title: Text(plan.archive.main != null ? 'Импорт «${plan.archive.main}»' : 'Импорт скриптов'),
+      title: Text(
+        plan.archive.main != null
+            ? tr('share_dialogs.import', {'arg0': plan.archive.main})
+            : tr('share_dialogs.importScripts'),
+      ),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -179,8 +187,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Скрипты из архива могут не только кликать. Добавляйте, только если '
-                              'доверяете автору, и прочитайте эти строки:',
+                              tr('share_dialogs.scriptsCanDoMoreThan'),
                               style: TextStyle(
                                 color: t.colorScheme.onErrorContainer,
                                 fontWeight: FontWeight.w600,
@@ -197,7 +204,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                             TextSpan(
                               style: TextStyle(color: t.colorScheme.onErrorContainer, fontSize: 13),
                               children: [
-                                TextSpan(text: '«${d.script}», строка ${d.line}: '),
+                                TextSpan(text: tr('share_dialogs.line', {'arg0': d.script, 'arg1': d.line})),
                                 TextSpan(
                                   text: d.code,
                                   style: const TextStyle(fontFamily: 'Consolas'),
@@ -209,7 +216,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                         ),
                       if (plan.dangers.length > 30)
                         Text(
-                          '…и ещё ${plan.dangers.length - 30}',
+                          tr('share_dialogs.andMore', {'arg0': plan.dangers.length - 30}),
                           style: TextStyle(color: t.colorScheme.onErrorContainer),
                         ),
                     ],
@@ -223,11 +230,13 @@ class _ImportDialogState extends State<_ImportDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('autorun_screen.cancel'))),
         FilledButton.icon(
           onPressed: adds == 0 ? null : () => Navigator.pop(context, true),
           icon: const Icon(Icons.download),
-          label: Text(adds == 0 ? 'Всё уже есть' : 'Добавить ($adds)'),
+          label: Text(
+            adds == 0 ? tr('share_dialogs.alreadyUpToDate') : tr('share_dialogs.add', {'arg0': adds}),
+          ),
         ),
       ],
     );
@@ -236,8 +245,8 @@ class _ImportDialogState extends State<_ImportDialog> {
 
 /// Line differences of my script and the one from the archive (or [where] —
 /// "на диске"): removed lines red, added green, long unchanged runs folded.
-Future<void> showScriptDiff(BuildContext context, String name, String mine, String theirs,
-    {String where = 'в архиве'}) {
+Future<void> showScriptDiff(BuildContext context, String name, String mine, String theirs, {String? where}) {
+  where ??= tr('share_dialogs.inArchive');
   final lines = lineDiff(mine, theirs);
   final changed = lines.where((l) => l.kind != DiffKind.same).length;
   // Show changed lines with two lines of context around them.
@@ -252,11 +261,15 @@ Future<void> showScriptDiff(BuildContext context, String name, String mine, Stri
   var folded = 0;
   void flush() {
     if (folded > 0) {
-      rows.add(Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text('… без изменений: $folded стр.',
-            style: const TextStyle(color: Colors.grey, fontSize: 12)),
-      ));
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text(
+            tr('share_dialogs.unchangedLines', {'arg0': folded}),
+            style: const TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ),
+      );
       folded = 0;
     }
   }
@@ -273,18 +286,23 @@ Future<void> showScriptDiff(BuildContext context, String name, String mine, Stri
       DiffKind.added => ('+', const Color(0x553FB950)),
       DiffKind.same => (' ', Colors.transparent),
     };
-    rows.add(Container(
-      color: bg,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      child: Text('$sign ${l.text}',
-          style: const TextStyle(fontFamily: 'Consolas', fontSize: 13), softWrap: false),
-    ));
+    rows.add(
+      Container(
+        color: bg,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        child: Text(
+          '$sign ${l.text}',
+          style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
+          softWrap: false,
+        ),
+      ),
+    );
   }
   flush();
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Различия: «$name»'),
+      title: Text(tr('share_dialogs.changesTo', {'arg0': name})),
       content: SizedBox(
         width: 760,
         height: 460,
@@ -292,11 +310,11 @@ Future<void> showScriptDiff(BuildContext context, String name, String mine, Stri
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-                changed == 0
-                    ? 'Тексты отличаются только пробелами в конце.'
-                    : '− красным — строки вашего скрипта, которых нет $where; '
-                        '+ зелёным — новые строки, которые есть только $where.',
-                style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+              changed == 0
+                  ? tr('share_dialogs.onlyTrailingSpacesDiffer')
+                  : tr('share_dialogs.redLinesAreMissingGreen', {'arg0': where, 'arg1': where}),
+              style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+            ),
             const SizedBox(height: 8),
             Expanded(
               child: SingleChildScrollView(
@@ -309,7 +327,7 @@ Future<void> showScriptDiff(BuildContext context, String name, String mine, Stri
           ],
         ),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('clipboard_screen.close')))],
     ),
   );
 }

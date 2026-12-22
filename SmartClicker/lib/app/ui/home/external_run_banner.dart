@@ -2,6 +2,8 @@
 // (`smart_clicker.exe --run`, a neural network) works: whose script it is
 // and how to stop it.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../state/app_controller.dart';
@@ -26,15 +28,14 @@ class ExternalRunBanner extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Скрипт «${app.runningScript ?? ''}» запущен извне — другой программой '
-                    '(--run). Остановить: ${app.settings.stopKeysLabel}',
+                    tr('external_run_banner.anotherProgramStartedRunStop', {
+                      'arg0': app.runningScript ?? '',
+                      'arg1': app.settings.stopKeysLabel,
+                    }),
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
-                FilledButton.tonal(
-                  onPressed: app.stop,
-                  child: const Text('Стоп'),
-                ),
+                FilledButton.tonal(onPressed: app.stop, child: Text(tr('external_run_banner.stop'))),
               ],
             ),
           ),

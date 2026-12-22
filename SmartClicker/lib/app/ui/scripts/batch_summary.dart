@@ -1,5 +1,7 @@
 // Window with the summary of "run every script of a folder without clicks".
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,7 +15,14 @@ Future<void> showBatchSummary(BuildContext context, AppController app, BatchSumm
     builder: (ctx) {
       final t = Theme.of(ctx);
       return AlertDialog(
-        title: Text('Прогон «${s.folder}»${s.cancelled ? ' (прерван)' : ''}: хорошо $good из ${s.results.length}'),
+        title: Text(
+          tr('batch_summary.ofPassed', {
+            'arg0': s.folder,
+            'arg1': s.cancelled ? tr('batch.interrupted') : '',
+            'arg2': good,
+            'arg3': s.results.length,
+          }),
+        ),
         content: SizedBox(
           width: 620,
           child: SingleChildScrollView(
@@ -22,14 +31,11 @@ Future<void> showBatchSummary(BuildContext context, AppController app, BatchSumm
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                    checks
-                        ? 'Скрипты шли по очереди без кликов, до ${AppControllerBatch.batchLimitSec} с каждый. '
-                            '«Как задумано»: проверки, которые ждут человека, останавливаются по лимиту, '
-                            '«07» падает нарочно. Ручную часть каждой проверки (нажать клавишу, увести мышь) '
-                            'делайте обычным запуском.'
-                        : 'Скрипты шли по очереди без кликов, до ${AppControllerBatch.batchLimitSec} с каждый. '
-                            '«Остановлен по лимиту» — скрипт работал дольше; это не ошибка.',
-                    style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  checks
+                      ? tr('batch_summary.dryRunsUpToS', {'arg0': AppControllerBatch.batchLimitSec})
+                      : tr('batch_summary.dryRunForUpTo', {'arg0': AppControllerBatch.batchLimitSec}),
+                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
                 const SizedBox(height: 12),
                 for (final r in s.results)
                   Padding(
@@ -37,8 +43,11 @@ Future<void> showBatchSummary(BuildContext context, AppController app, BatchSumm
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(r.fine ? Icons.check_circle_outline : Icons.error_outline,
-                            size: 20, color: r.fine ? const Color(0xFF3FB950) : t.colorScheme.error),
+                        Icon(
+                          r.fine ? Icons.check_circle_outline : Icons.error_outline,
+                          size: 20,
+                          color: r.fine ? const Color(0xFF3FB950) : t.colorScheme.error,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -46,20 +55,34 @@ Future<void> showBatchSummary(BuildContext context, AppController app, BatchSumm
                             children: [
                               Text(r.script, style: const TextStyle(fontWeight: FontWeight.w600)),
                               Text(
-                                '${r.statusLabel}${r.expected != null && r.fine ? ' — как задумано' : ''}'
-                                ' · ${(r.ms / 1000).toStringAsFixed(1)} с'
-                                '${r.actions > 0 ? ' · действий: ${r.actions}' : ''}'
-                                '${r.warnings > 0 ? ' · предупреждений: ${r.warnings}' : ''}',
+                                tr('batch_summary.s', {
+                                  'arg0': r.statusLabel,
+                                  'arg1': r.expected != null && r.fine ? tr('batch_summary.expected') : '',
+                                  'arg2': (r.ms / 1000).toStringAsFixed(1),
+                                  'arg3': r.actions > 0
+                                      ? tr('batch_summary.actions', {'arg0': r.actions})
+                                      : '',
+                                  'arg4': r.warnings > 0
+                                      ? tr('batch_summary.warnings', {'arg0': r.warnings})
+                                      : '',
+                                }),
                                 style: TextStyle(fontSize: 12.5, color: t.colorScheme.onSurfaceVariant),
                               ),
                               if (r.error != null)
-                                Text('ошибка${r.line > 0 ? ' (строка ${r.line})' : ''}: ${r.error}',
-                                    style: TextStyle(fontSize: 12.5, color: t.colorScheme.error)),
+                                Text(
+                                  tr('batch_summary.error', {
+                                    'arg0': r.line > 0 ? tr('batch.line', {'arg0': r.line}) : '',
+                                    'arg1': r.error,
+                                  }),
+                                  style: TextStyle(fontSize: 12.5, color: t.colorScheme.error),
+                                ),
                               if (r.lastLog.isNotEmpty)
-                                Text('в логе: ${r.lastLog}',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12.5, color: t.colorScheme.onSurfaceVariant)),
+                                Text(
+                                  tr('batch_summary.log', {'arg0': r.lastLog}),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12.5, color: t.colorScheme.onSurfaceVariant),
+                                ),
                             ],
                           ),
                         ),
@@ -74,11 +97,11 @@ Future<void> showBatchSummary(BuildContext context, AppController app, BatchSumm
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: s.asText()));
-              app.notify('Скопировано', 'Сводка прогона в буфере обмена', level: 'ok');
+              app.notify(tr('block_actions.copied'), tr('batch_summary.summaryCopied'), level: 'ok');
             },
-            child: const Text('Скопировать сводку'),
+            child: Text(tr('batch_summary.copySummary')),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('clipboard_screen.close'))),
         ],
       );
     },

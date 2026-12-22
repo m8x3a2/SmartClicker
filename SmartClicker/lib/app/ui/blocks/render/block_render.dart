@@ -19,7 +19,7 @@ String tailText(String tail) => tail
 bool _isCondition(XShape s) => switch (s) {
   XOp(op: final op) => op != '??' && (opLevels[op] ?? 9) <= 3,
   XNot() || XBool() => true,
-  XCall(name: final n) => specFor(n)?.returns?.startsWith('true') ?? false,
+  XCall(name: final n) => specFor(n)?.condition ?? false,
   _ => false,
 };
 
@@ -28,12 +28,12 @@ String _opLabel(String op) => switch (op) {
   '!=' || '!==' => '≠',
   '<=' => '≤',
   '>=' => '≥',
-  '&&' => 'и',
-  '||' => 'или',
+  '&&' => tr('block_render.and'),
+  '||' => tr('block_render.or'),
   '*' => '×',
   '/' => '÷',
   '-' => '−',
-  '%' => 'ост.',
+  '%' => tr('block_render.mod'),
   _ => op,
 };
 
@@ -110,7 +110,8 @@ class _R {
 
   Widget word(String text, BNode n, List<int> path) => grab(n, path, Text(text, style: _ws));
 
-  Widget small(String text) => Text(text, style: code ? _codeWordStyle.copyWith(fontWeight: FontWeight.w500) : _smallStyle);
+  Widget small(String text) =>
+      Text(text, style: code ? _codeWordStyle.copyWith(fontWeight: FontWeight.w500) : _smallStyle);
 
   /// Makes [child] a handle to drag the block by.
   Widget grab(BNode n, List<int> path, Widget child) {
@@ -119,9 +120,7 @@ class _R {
     return Draggable<_Drag>(
       data: drag,
       dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: Builder(
-        builder: (_) => ed._feedback(_R(ed, edit: false, palette: true).stmtPreview(n)),
-      ),
+      feedback: Builder(builder: (_) => ed._feedback(_R(ed, edit: false, palette: true).stmtPreview(n))),
       onDragStarted: () => ed._dragStart(drag),
       onDragUpdate: (d) => ed._dragMove(d.globalPosition),
       onDragEnd: (_) => ed._dragEnd(),
@@ -274,12 +273,14 @@ class _R {
     final onBreak = ed.widget.onBreakpoint;
     final bps = ed.widget.breakpoints;
     Widget build(bool on) => Tooltip(
-      message:
-          'Строка ${n.line}${onBreak == null
-              ? ''
-              : on
-              ? ' — точка останова (щелчок убирает)'
-              : ' — щелчок ставит точку останова'}',
+      message: tr('block_render.line', {
+        'arg0': n.line,
+        'arg1': onBreak == null
+            ? ''
+            : on
+            ? tr('block_render.breakpointClickToRemove')
+            : tr('block_render.clickToSetABreakpoint'),
+      }),
       waitDuration: const Duration(milliseconds: 700),
       child: InkWell(
         onTap: onBreak == null ? null : () => onBreak(n.line),
@@ -287,10 +288,7 @@ class _R {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
           decoration: on
-              ? BoxDecoration(
-                  color: const Color(0xFFE5484D),
-                  borderRadius: BorderRadius.circular(8),
-                )
+              ? BoxDecoration(color: const Color(0xFFE5484D), borderRadius: BorderRadius.circular(8))
               : null,
           child: Text(
             '${n.line}',
@@ -321,28 +319,34 @@ class _R {
         return _call(n, path);
       case BK.let:
         return [
-          w(n.extra == 'const' ? say('постоянная', 'const') : say('переменная', 'let')),
+          w(
+            n.extra == 'const'
+                ? say(tr('block_render.constant'), 'const')
+                : say(tr('hints.variable563'), 'let'),
+          ),
           _nameField(n, path, 'text', n.text, isIdentifier, look: _Look.variable),
           if (n.args.isNotEmpty) ...[
             w('='),
-            arg(0, const PSpec('value', 'начальное значение: число, текст, результат команды')),
+            arg(0, PSpec('value', tr('block_render.initialValueNumberTextOr'))),
           ] else if (live)
-            _plus([('= значение', 'задать начальное значение', () => ed._setArg(path, 0, '0'))]),
+            _plus([
+              (tr('block_render.value'), tr('block_render.setInitialValue'), () => ed._setArg(path, 0, '0')),
+            ]),
         ];
       case BK.set:
         final op = n.extra;
         final (first, mid) = switch (op) {
-          '+=' => ('увеличить', 'на'),
-          '-=' => ('уменьшить', 'на'),
-          '*=' => ('умножить', 'на'),
-          '/=' => ('разделить', 'на'),
-          '%=' => ('остаток', 'от деления на'),
-          '++' => ('увеличить', 'на 1'),
-          '--' => ('уменьшить', 'на 1'),
-          _ => ('задать', '='),
+          '+=' => (tr('block_render.increase'), tr('block_render.by')),
+          '-=' => (tr('block_render.decrease'), tr('block_render.by')),
+          '*=' => (tr('block_render.multiply'), tr('block_render.by')),
+          '/=' => (tr('block_render.divide'), tr('block_render.by')),
+          '%=' => (tr('block_render.remainder'), tr('block_render.dividedBy')),
+          '++' => (tr('block_render.increase'), tr('block_render.by592')),
+          '--' => (tr('block_render.decrease'), tr('block_render.by592')),
+          _ => (tr('block_render.set'), '='),
         };
         final value = op != '++' && op != '--' && n.args.isNotEmpty
-            ? arg(0, const PSpec('value', 'значение: число, текст, переменная, результат команды'))
+            ? arg(0, PSpec('value', tr('block_render.numberTextVariableOrCommand')))
             : null;
         if (code) {
           // x += 5: the name first, the operator is the menu
@@ -360,15 +364,22 @@ class _R {
         ];
       case BK.ret:
         return [
-          w(n.args.isEmpty ? say('выйти из функции', 'return') : say('вернуть', 'return')),
-          if (n.args.isNotEmpty) arg(0, const PSpec('value', 'что вернёт функция')),
+          w(
+            n.args.isEmpty
+                ? say(tr('block_render.exitFunction'), 'return')
+                : say(tr('hints.return'), 'return'),
+          ),
+          if (n.args.isNotEmpty) arg(0, PSpec('value', tr('block_render.returnValue'))),
         ];
       case BK.brk:
-        return [w(say('выйти из цикла', 'break'))];
+        return [w(say(tr('hints.break'), 'break'))];
       case BK.cont:
-        return [w(say('следующий круг цикла', 'continue'))];
+        return [w(say(tr('block_render.nextIteration'), 'continue'))];
       case BK.thr:
-        return [w(say('ошибка', 'throw')), arg(0, const PSpec('value', 'текст ошибки'))];
+        return [
+          w(say(tr('script_check.error'), 'throw')),
+          arg(0, PSpec('value', tr('block_render.errorMessage'))),
+        ];
       default:
         return [w(n.kind)];
     }
@@ -379,14 +390,14 @@ class _R {
     return _menuWord(text, style: _ws, () async {
       final at = _lastTap;
       final v = await ed._menu<String>(at, [
-        for (final (op, label) in const [
-          ('=', 'задать = значение'),
-          ('+=', 'увеличить на'),
-          ('-=', 'уменьшить на'),
-          ('*=', 'умножить на'),
-          ('/=', 'разделить на'),
-          ('++', 'увеличить на 1'),
-          ('--', 'уменьшить на 1'),
+        for (final (op, label) in [
+          ('=', tr('block_render.setToValue')),
+          ('+=', tr('block_render.increaseBy')),
+          ('-=', tr('block_render.decreaseBy')),
+          ('*=', tr('block_render.multiplyBy')),
+          ('/=', tr('block_render.divideBy')),
+          ('++', tr('block_render.increaseBy604')),
+          ('--', tr('block_render.decreaseBy605')),
         ])
           ed._item(op, code ? op : label, keys: code ? label : op),
       ]);
@@ -427,38 +438,44 @@ class _R {
     ValueChanged<String>? setArg(int i) => live ? (v) => ed._setArg(path, i, v) : null;
     final out = <Widget>[];
     if (code) {
-      out.addAll(codePieces(
-        n.text,
-        spec,
-        n.args,
-        w,
-        (i, p) => slot(
-          i < n.args.length ? n.args[i] : '',
-          spec: p,
-          id: '$id/a$i',
-          set: setArg(i),
-          remove: live && (p.optional || (p.rest && i > 0) || spec == null) ? () => ed._removeArgsFrom(path, i) : null,
-        ),
-        [
-          for (final e in n.named.entries)
-            (
-              e.key,
-              slot(
-                e.value,
-                spec: namedSpec(e.key),
-                id: '$id/n:${e.key}',
-                set: live ? (v) => ed._setNamed(path, e.key, v) : null,
-                remove: live ? () => ed._setNamed(path, e.key, null) : null,
+      out.addAll(
+        codePieces(
+          n.text,
+          spec,
+          n.args,
+          w,
+          (i, p) => slot(
+            i < n.args.length ? n.args[i] : '',
+            spec: p,
+            id: '$id/a$i',
+            set: setArg(i),
+            remove: live && (p.optional || (p.rest && i > 0) || spec == null)
+                ? () => ed._removeArgsFrom(path, i)
+                : null,
+          ),
+          [
+            for (final e in n.named.entries)
+              (
+                e.key,
+                slot(
+                  e.value,
+                  spec: namedSpec(e.key),
+                  id: '$id/n:${e.key}',
+                  set: live ? (v) => ed._setNamed(path, e.key, v) : null,
+                  remove: live ? () => ed._setNamed(path, e.key, null) : null,
+                ),
               ),
-            ),
-        ],
-        user: user,
-      ));
+          ],
+          user: user,
+        ),
+      );
       if (live && spec == null && user != null && n.args.length < user.length) {
-        out.add(_plus([
-          for (var i = n.args.length; i < user.length; i++)
-            (user[i], 'параметр функции ${n.text}', () => ed._addArgs(path, i)),
-        ]));
+        out.add(
+          _plus([
+            for (var i = n.args.length; i < user.length; i++)
+              (user[i], tr('block_render.parameterOf', {'arg0': n.text}), () => ed._addArgs(path, i)),
+          ]),
+        );
       }
     } else if (spec == null) {
       out.add(w(n.text));
@@ -469,8 +486,10 @@ class _R {
           slot(
             n.args[i],
             spec: PSpec(
-              name ?? 'значение ${i + 1}',
-              name != null ? 'параметр «$name» функции ${n.text}' : 'значение для ${n.text}',
+              name ?? tr('block_render.value607', {'arg0': i + 1}),
+              name != null
+                  ? tr('block_render.parameterOf608', {'arg0': name, 'arg1': n.text})
+                  : tr('block_render.valueFor', {'arg0': n.text}),
             ),
             id: '$id/a$i',
             set: setArg(i),
@@ -482,7 +501,7 @@ class _R {
         out.add(
           _plus([
             for (var i = n.args.length; i < user.length; i++)
-              (user[i], 'параметр функции ${n.text}', () => ed._addArgs(path, i)),
+              (user[i], tr('block_render.parameterOf', {'arg0': n.text}), () => ed._addArgs(path, i)),
           ]),
         );
       }
@@ -494,9 +513,7 @@ class _R {
             spec: p,
             id: '$id/a$i',
             set: setArg(i),
-            remove: live && (p.optional || (p.rest && i > 0))
-                ? () => ed._removeArgsFrom(path, i)
-                : null,
+            remove: live && (p.optional || (p.rest && i > 0)) ? () => ed._removeArgsFrom(path, i) : null,
           );
         }),
       );
@@ -513,7 +530,9 @@ class _R {
           remove: live ? () => ed._setNamed(path, e.key, null) : null,
         ),
       );
-      if (live) out.add(_close(() => ed._setNamed(path, e.key, null), 'Убрать «${p.label}»'));
+      if (live) {
+        out.add(_close(() => ed._setNamed(path, e.key, null), tr('block_render.remove', {'arg0': p.label})));
+      }
     }
     if (spec != null && live) {
       out.addAll(_pickButtons(n, path, spec));
@@ -544,7 +563,15 @@ class _R {
       for (var i = 0; i < count; i++) {
         final p = i < spec.params.length ? spec.params[i] : rest;
         if (p == null) {
-          items.add(slotAt(i, PSpec('значение ${i + 1}', 'лишнее значение — команда его не ждёт')));
+          items.add(
+            slotAt(
+              i,
+              PSpec(
+                tr('block_render.value607', {'arg0': i + 1}),
+                tr('block_render.extraValueUnexpectedByThis'),
+              ),
+            ),
+          );
         } else if (i < args.length || (!p.optional && i < spec.params.length)) {
           items.add(slotAt(i, p));
         }
@@ -552,7 +579,17 @@ class _R {
     } else {
       for (var i = 0; i < args.length; i++) {
         final pn = user != null && i < user.length ? user[i] : null;
-        items.add(slotAt(i, PSpec(pn ?? 'значение ${i + 1}', pn != null ? 'параметр «$pn» функции $name' : 'значение для $name')));
+        items.add(
+          slotAt(
+            i,
+            PSpec(
+              pn ?? tr('block_render.value607', {'arg0': i + 1}),
+              pn != null
+                  ? tr('block_render.parameterOf608', {'arg0': pn, 'arg1': name})
+                  : tr('block_render.valueFor', {'arg0': name}),
+            ),
+          ),
+        );
       }
     }
     final out = <Widget>[word('$name(')];
@@ -597,7 +634,15 @@ class _R {
       final rest = spec.params.isNotEmpty && spec.params.last.rest ? spec.params.last : null;
       final p = i < spec.params.length ? spec.params[i] : rest;
       if (p == null) {
-        out.add(slotAt(i, PSpec('значение ${i + 1}', 'лишнее значение — команда его не ждёт')));
+        out.add(
+          slotAt(
+            i,
+            PSpec(
+              tr('block_render.value607', {'arg0': i + 1}),
+              tr('block_render.extraValueUnexpectedByThis'),
+            ),
+          ),
+        );
         continue;
       }
       if (p.label.isNotEmpty && i < spec.params.length) out.add(small(p.label));
@@ -626,7 +671,7 @@ class _R {
           out.add(
             _tool(
               Icons.highlight_alt,
-              'Выделить область на экране: обвести мышью',
+              tr('block_render.dragToSelectAScreen'),
               () => ed._pick(path, n.line, 'region', idx, null),
             ),
           );
@@ -635,15 +680,18 @@ class _R {
           final idx = [i, i + 1];
           final withColor = hasColor && !pickedColor;
           pickedColor = pickedColor || withColor;
-          final what = ps[i].hint.startsWith('откуда')
-              ? 'точку «откуда»'
-              : ps[i].hint.startsWith('куда')
-              ? 'точку «куда»'
-              : 'точку';
+          final what = ps[i].name == 'x1'
+              ? tr('block_render.startPoint')
+              : ps[i].name == 'x2'
+              ? tr('block_render.endPoint')
+              : tr('block_render.point');
           out.add(
             _tool(
               Icons.my_location,
-              'Взять $what кликом на экране${withColor ? ' (и её цвет)' : ''}',
+              tr('block_render.clickOnTheScreenTo', {
+                'arg0': what,
+                'arg1': withColor ? tr('block_render.andItsColor') : '',
+              }),
               () => ed._pick(path, n.line, 'point', idx, withColor ? colorIdx : null),
             ),
           );
@@ -657,7 +705,7 @@ class _R {
       out.add(
         _tool(
           Icons.colorize,
-          'Взять цвет кликом на экране',
+          tr('block_render.clickOnTheScreenTo620'),
           () => ed._pick(path, n.line, 'point', const [], colorIdx),
         ),
       );
@@ -672,25 +720,21 @@ class _R {
     while (i < ps.length && ps[i].optional) {
       var j = i;
       if (ps[i].kind == PK.coord) {
-        while (j + 1 < ps.length &&
-            j - i < 3 &&
-            (ps[j + 1].kind == PK.coord || ps[j + 1].kind == PK.size)) {
+        while (j + 1 < ps.length && j - i < 3 && (ps[j + 1].kind == PK.coord || ps[j + 1].kind == PK.size)) {
           j++;
         }
       }
       final group = ps.sublist(i, j + 1);
       final names = group.map((p) => p.name).join(', ');
       final title = group.length > 1
-          ? '${group.first.label.isNotEmpty ? group.first.label : (group.length == 4 ? 'область' : 'точка')} ($names)'
-          : (group.first.label.isNotEmpty
-                ? '${group.first.label} (${group.first.name})'
-                : group.first.name);
+          ? '${group.first.label.isNotEmpty ? group.first.label : (group.length == 4 ? tr('block_render.region') : tr('block_render.point622'))} ($names)'
+          : (group.first.label.isNotEmpty ? '${group.first.label} (${group.first.name})' : group.first.name);
       final upTo = j;
       entries.add((title, group.first.hint, () => ed._addArgs(path, upTo)));
       i = j + 1;
     }
     if (ps.isNotEmpty && ps.last.rest && n.args.length >= ps.length) {
-      entries.add(('ещё значение', ps.last.hint, () => ed._addArgs(path, n.args.length)));
+      entries.add((tr('block_render.anotherValue'), ps.last.hint, () => ed._addArgs(path, n.args.length)));
     }
     for (final name in spec.named) {
       if (n.named.containsKey(name)) continue;
@@ -701,7 +745,7 @@ class _R {
   }
 
   Widget _plus(List<(String, String, VoidCallback)> entries) =>
-      _tool(Icons.add_circle_outline, 'Добавить параметр', () async {
+      _tool(Icons.add_circle_outline, tr('block_render.addParameter'), () async {
         final v = await ed._menu<int>(_lastTap, [
           for (var i = 0; i < entries.length; i++)
             PopupMenuItem(
@@ -737,10 +781,7 @@ class _R {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: const Color(0x33000000),
-            borderRadius: BorderRadius.circular(10),
-          ),
+          decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, size: 16, color: Colors.white),
         ),
       ),
@@ -762,23 +803,26 @@ class _R {
   static String? _explain(String src, PSpec? p) {
     final s = src.trim();
     if (s.isEmpty) return null;
-    if (RegExp(r'^-?[\d.]+%$').hasMatch(s)) return 'Сейчас: $s — проценты';
+    if (RegExp(r'^-?[\d.]+%$').hasMatch(s)) return tr('block_render.currentPercent', {'arg0': s});
     if (s.contains('..') && !s.startsWith('"')) {
-      return 'Сейчас: $s — случайное значение в этих пределах';
+      return tr('block_render.currentRandomWithinThisRange', {'arg0': s});
     }
     final unit = RegExp(r'^[\d.]+(ms|s|sec|m|min|h)$').firstMatch(s)?[1];
     if (unit != null) {
-      return 'Сейчас: $s — ${switch (unit) {
-        'ms' => 'миллисекунды',
-        's' || 'sec' => 'секунды',
-        'm' || 'min' => 'минуты',
-        _ => 'часы',
-      }}';
+      return tr('block_render.current', {
+        'arg0': s,
+        'arg1': switch (unit) {
+          'ms' => tr('block_render.milliseconds'),
+          's' || 'sec' => tr('block_render.seconds'),
+          'm' || 'min' => tr('block_render.minutes'),
+          _ => tr('block_render.hours'),
+        },
+      });
     }
     if (RegExp(r'^-?\d+(\.\d+)?$').hasMatch(s)) {
       return switch (p?.kind) {
-        PK.ms => 'Сейчас: $s — миллисекунды',
-        PK.coord || PK.size => 'Сейчас: $s — пиксели',
+        PK.ms => tr('block_render.currentMilliseconds', {'arg0': s}),
+        PK.coord || PK.size => tr('block_render.currentPixels', {'arg0': s}),
         _ => null,
       };
     }

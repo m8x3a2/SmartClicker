@@ -1,5 +1,7 @@
 // Own ZIP reader and writer (no packages) and CRC-32.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -26,8 +28,7 @@ int crc32(List<int> data) {
 class _W {
   final BytesBuilder b = BytesBuilder();
   void u16(int v) => b.add([v & 0xFF, (v >> 8) & 0xFF]);
-  void u32(int v) =>
-      b.add([v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF]);
+  void u32(int v) => b.add([v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF]);
 }
 
 Uint8List zipEncode(Map<String, List<int>> files) {
@@ -84,8 +85,7 @@ Uint8List zipEncode(Map<String, List<int>> files) {
 
 /// Returns file name -> content. Throws [FormatException] on a bad archive.
 /// With [only], just the matching files are unpacked.
-Map<String, Uint8List> zipDecode(Uint8List bytes,
-    {bool Function(String name)? only}) {
+Map<String, Uint8List> zipDecode(Uint8List bytes, {bool Function(String name)? only}) {
   final d = ByteData.sublistView(bytes);
   var eocd = -1;
   for (var i = bytes.length - 22; i >= 0 && i >= bytes.length - 70000; i--) {
@@ -94,13 +94,13 @@ Map<String, Uint8List> zipDecode(Uint8List bytes,
       break;
     }
   }
-  if (eocd < 0) throw const FormatException('это не ZIP-архив');
+  if (eocd < 0) throw FormatException(tr('zip.invalidZipArchive'));
   final count = d.getUint16(eocd + 10, Endian.little);
   var p = d.getUint32(eocd + 16, Endian.little);
   final out = <String, Uint8List>{};
   for (var n = 0; n < count; n++) {
     if (p + 46 > bytes.length || d.getUint32(p, Endian.little) != 0x02014b50) {
-      throw const FormatException('архив повреждён');
+      throw FormatException(tr('zip.corruptArchive'));
     }
     final method = d.getUint16(p + 10, Endian.little);
     final csize = d.getUint32(p + 20, Endian.little);
@@ -108,8 +108,7 @@ Map<String, Uint8List> zipDecode(Uint8List bytes,
     final extraLen = d.getUint16(p + 30, Endian.little);
     final commentLen = d.getUint16(p + 32, Endian.little);
     final local = d.getUint32(p + 42, Endian.little);
-    final name = utf8.decode(bytes.sublist(p + 46, p + 46 + nameLen),
-        allowMalformed: true);
+    final name = utf8.decode(bytes.sublist(p + 46, p + 46 + nameLen), allowMalformed: true);
     p += 46 + nameLen + extraLen + commentLen;
     if (name.endsWith('/')) continue;
     if (only != null && !only(name)) continue;
@@ -122,7 +121,7 @@ Map<String, Uint8List> zipDecode(Uint8List bytes,
     } else if (method == 8) {
       out[name] = Uint8List.fromList(ZLibDecoder(raw: true).convert(raw));
     } else {
-      throw FormatException('неподдерживаемое сжатие в файле $name');
+      throw FormatException(tr('zip.unsupportedCompressionIn', {'arg0': name}));
     }
   }
   return out;

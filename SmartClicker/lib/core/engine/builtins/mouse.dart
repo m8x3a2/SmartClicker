@@ -10,7 +10,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
 
     _def('move', (c) async {
       final p = _scatter(c, _point(c, 0, 'move'));
-      if (!await _guardInput('курсор → ${_fmtPt(p)}', at: p, press: false)) return null;
+      if (!await _guardInput(tr('mouse.cursor', {'arg0': _fmtPt(p)}), at: p, press: false)) return null;
       await _goto(c, p);
       return null;
     }, ['move_to']);
@@ -19,7 +19,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
       final btn = _s(c, c.opt('button', 'left'), 'button');
       Pt? p;
       if (c.args.isNotEmpty) p = _point(c, 0, 'mouse_down');
-      if (!await _guardInput('зажать кнопку мыши ($btn)', at: p ?? backend.cursorPos())) return null;
+      if (!await _guardInput(tr('mouse.mouseDown', {'arg0': btn}), at: p ?? backend.cursorPos())) return null;
       if (p != null) await _goto(c, p);
       await _buttonDown(btn);
       return null;
@@ -29,7 +29,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
       final btn = _s(c, c.opt('button', 'left'), 'button');
       Pt? p;
       if (c.args.isNotEmpty) p = _point(c, 0, 'mouse_up');
-      if (!await _guardInput('отпустить кнопку мыши ($btn)')) return null;
+      if (!await _guardInput(tr('mouse.mouseUp', {'arg0': btn}))) return null;
       if (p != null) await _goto(c, p);
       _button(btn, false);
       return null;
@@ -37,18 +37,14 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
 
     _def('drag', (c) async {
       final a = _area();
-      final p1 = (
-        x: _coord(c, c.arg(0), true, a, 'drag'),
-        y: _coord(c, c.arg(1), false, a, 'drag')
-      );
-      final p2 = (
-        x: _coord(c, c.arg(2), true, a, 'drag'),
-        y: _coord(c, c.arg(3), false, a, 'drag')
-      );
+      final p1 = (x: _coord(c, c.arg(0), true, a, 'drag'), y: _coord(c, c.arg(1), false, a, 'drag'));
+      final p2 = (x: _coord(c, c.arg(2), true, a, 'drag'), y: _coord(c, c.arg(3), false, a, 'drag'));
       final dur = _nOr(c, c.arg(4, 'duration'), 400, 'duration');
       final btn = _s(c, c.opt('button', 'left'), 'button');
       if (!await _guardInput(
-          'перетащить ${_fmtPt(p1)} → ${_fmtPt(p2)} за ${dur.round()} мс', at: p1)) {
+        tr('mouse.dragOverMs', {'arg0': _fmtPt(p1), 'arg1': _fmtPt(p2), 'arg2': dur.round()}),
+        at: p1,
+      )) {
         return null;
       }
       final s1 = _scatter(c, p1), s2 = _scatter(c, p2);
@@ -69,7 +65,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
       final p = _scatter(c, _point(c, 0, 'hold'));
       final dur = _nOr(c, c.arg(2, 'duration'), 1000, 'duration');
       final btn = _s(c, c.opt('button', 'left'), 'button');
-      if (!await _guardInput('удержать ${_fmtPt(p)} на ${dur.round()} мс', at: p)) {
+      if (!await _guardInput(tr('mouse.holdForMs', {'arg0': _fmtPt(p), 'arg1': dur.round()}), at: p)) {
         return null;
       }
       await _goto(c, p);
@@ -95,7 +91,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
       final amount = _n(c, c.arg(0, 'amount'), 'scroll').round();
       Pt? p;
       if (c.args.length >= 3) p = _point(c, 1, 'scroll');
-      if (!await _guardInput('колесо мыши: $amount', at: p, press: false)) return null;
+      if (!await _guardInput(tr('mouse.mouseWheel', {'arg0': amount}), at: p, press: false)) return null;
       if (p != null) backend.moveTo(p.x, p.y);
       final step = amount > 0 ? 1 : -1;
       for (var i = 0; i < amount.abs(); i++) {
@@ -111,7 +107,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
       final spec = _s(c, c.arg(0, 'points'), 'mouse_path');
       final percent = c.opt('unit') == '%';
       final speed = _nOr(c, c.opt('speed'), 1, 'speed');
-      if (speed <= 0) c.fail('mouse_path: speed должен быть больше 0');
+      if (speed <= 0) c.fail(tr('mouse.mousePathSpeedMustBe'));
       final a = _area();
       final pts = <({int x, int y, num dt})>[];
       for (final item in spec.trim().split(RegExp(r'\s+'))) {
@@ -121,7 +117,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
         final y = f.length == 3 ? num.tryParse(f[1]) : null;
         final dt = f.length == 3 ? num.tryParse(f[2]) : null;
         if (x == null || y == null || dt == null) {
-          c.fail('mouse_path: точка "$item" должна иметь вид x,y,мс');
+          c.fail(tr('mouse.mousePathExpectedXY', {'arg0': item}));
         }
         pts.add((
           x: _coord(c, percent ? Percent(x.toDouble()) : x, true, a, 'mouse_path'),
@@ -130,7 +126,7 @@ extension ScriptRuntimeBuiltinsMouse on ScriptRuntime {
         ));
       }
       if (pts.isEmpty) return null;
-      if (!await _guardInput('траектория мыши: ${pts.length} точек')) return null;
+      if (!await _guardInput(tr('mouse.mousePathPoints', {'arg0': pts.length}))) return null;
       final sw = Stopwatch()..start();
       num due = 0;
       for (final p in pts) {

@@ -34,8 +34,7 @@ extension AppControllerRequests on AppController {
   bool get runFromOutside => busy && _runVia == 'external';
 
   /// A request that came with the start of this very copy.
-  void queueRequest(Map<String, Object?> request) =>
-      _requests.add((request, DateTime.now()));
+  void queueRequest(Map<String, Object?> request) => _requests.add((request, DateTime.now()));
 
   void maybeQueue(Map<String, Object?>? request) {
     if (request != null) queueRequest(request);
@@ -66,16 +65,19 @@ extension AppControllerRequests on AppController {
     final (r, at) = _requests.first;
     if (!settings.allowExternalRun) {
       _requests.removeAt(0);
-      notify('Запуск извне выключен',
-          'Другая программа попросила ${r['stop'] == true ? 'остановить скрипт' : 'запустить «${r['run']}»'}. '
-              'Разрешить: Настройки → Запуск → «Разрешить запуск скриптов извне»',
-          level: 'warn');
+      notify(
+        tr('requests.externalRunsDisabled'),
+        tr('requests.anotherProgramRequestedToEnable', {
+          'arg0': r['stop'] == true ? tr('requests.stopTheScript') : tr('requests.run', {'arg0': r['run']}),
+        }),
+        level: 'warn',
+      );
       return;
     }
     if (r['stop'] == true) {
       _requests.removeAt(0);
       if (busy) {
-        _log('system', '⤴ Остановка извне (--stop)');
+        _log('system', tr('requests.externalStopStop'));
         stop();
       }
       return;
@@ -84,12 +86,12 @@ extension AppControllerRequests on AppController {
     final name = resolveScriptName(want, scripts);
     if (name == null) {
       _requests.removeAt(0);
-      notify('Запуск извне', 'Скрипт «$want» не найден', level: 'warn');
+      notify(tr('requests.externalRun'), tr('requests.scriptNotFound', {'arg0': want}), level: 'warn');
       return;
     }
     if (safeMode) {
       _requests.removeAt(0);
-      notify('Запуск извне', '«$name» не запущен: безопасный режим', level: 'warn');
+      notify(tr('requests.externalRun'), tr('requests.safeModeBlocked', {'arg0': name}), level: 'warn');
       return;
     }
     // Waits while automation is held back or another script works — not
@@ -97,13 +99,17 @@ extension AppControllerRequests on AppController {
     if (!automationOn || busy) {
       if (DateTime.now().difference(at).inMinutes >= 10) {
         _requests.removeAt(0);
-        notify('Запуск извне', '«$name» не запущен: 10 минут было занято', level: 'warn');
+        notify(
+          tr('requests.externalRun'),
+          tr('file_rules.skippedAfterMinutesBusy', {'arg0': name}),
+          level: 'warn',
+        );
       }
       return;
     }
     _requests.removeAt(0);
-    notify('Запуск извне', '«$name»');
-    runByName(name, reason: '⤴ Запуск извне ($runArg)', via: 'external');
+    notify(tr('requests.externalRun'), '«$name»');
+    runByName(name, reason: tr('requests.externalRun223', {'arg0': runArg}), via: 'external');
   }
 
   /// The state of the running script for other programs (files\state.json),
@@ -116,15 +122,20 @@ extension AppControllerRequests on AppController {
     final path = '${paths.files}${sep}state.json';
     try {
       final tmp = File('$path.tmp')..parent.createSync(recursive: true);
-      tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
-        'script': name,
-        'status': status ?? (state == RunState.paused ? 'paused' : 'running'),
-        'line': _runLine,
-        'started': _runStarted?.toIso8601String(),
-        'updated': DateTime.now().toIso8601String(),
-        'error': error,
-        'vars': {for (final v in vars.value) if (v.scope.isEmpty) v.name: v.value},
-      }));
+      tmp.writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert({
+          'script': name,
+          'status': status ?? (state == RunState.paused ? 'paused' : 'running'),
+          'line': _runLine,
+          'started': _runStarted?.toIso8601String(),
+          'updated': DateTime.now().toIso8601String(),
+          'error': error,
+          'vars': {
+            for (final v in vars.value)
+              if (v.scope.isEmpty) v.name: v.value,
+          },
+        }),
+      );
       tmp.renameSync(path);
     } catch (e, s) {
       ErrorJournal.record(e, s, where: 'state.json');

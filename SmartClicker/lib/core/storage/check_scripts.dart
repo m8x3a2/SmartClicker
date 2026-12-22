@@ -2,9 +2,14 @@
 // of the script list. Each one says in its comments what to switch on and
 // what must happen, and writes to the log what to look at.
 
-const checksFolder = 'Проверки';
+import '../../app/l10n/l10n.dart';
+import 'presets_en.dart';
 
-const checkScripts = <String, String>{
+String get checksFolder => L10n.code == 'ru' ? 'Проверки' : 'Checks';
+bool isChecksFolder(String path) => path == 'Проверки' || path == 'Checks';
+Map<String, String> get checkScripts => L10n.code == 'ru' ? _checks : englishChecks;
+
+const _checks = <String, String>{
   '01 Стоп и пауза': '''// Проверка клавиш остановки и паузы.
 // Клавиши — в Настройках → Горячие клавиши (по умолчанию: стоп F12 и Esc, пауза F8).
 // 1. Запустите скрипт: в логе раз в секунду растёт счётчик.
@@ -20,7 +25,8 @@ repeat (60) {
 }
 log("Прошла минута, а скрипт не остановили — так и должно быть, если клавиши не нажимали")
 ''',
-  '02 Свои нажатия не останавливают': '''// Скрипт сам нажимает клавиши остановки — это НЕ должно его останавливать:
+  '02 Свои нажатия не останавливают':
+      '''// Скрипт сам нажимает клавиши остановки — это НЕ должно его останавливать:
 // горячими клавишами считаются только нажатия человека.
 // Ничего не трогайте, просто запустите.
 
@@ -86,7 +92,8 @@ move(20%, 50%)
 move(80%, 50%)
 log("Готово. Колец не было — включите «Показывать место клика»")
 ''',
-  '06 Лимиты времени и повторов': '''// Проверка защиты: Настройки → Запуск → «Лимит времени» и «Лимит повторов».
+  '06 Лимиты времени и повторов':
+      '''// Проверка защиты: Настройки → Запуск → «Лимит времени» и «Лимит повторов».
 // 1. Поставьте лимит времени 1 минуту (или лимит повторов 10) и запустите.
 // 2. Скрипт бесконечный, но должен остановиться сам: в логе
 //    «Сработал лимит времени» (или «лимит циклов»), появится плашка.
@@ -167,7 +174,11 @@ log("✔ Всё прошло. Стоп в любой момент — Esc или
 /// How each check ends when the folder is run without clicks (20 s each):
 /// the ones that wait for a person stop by the time limit, «07» fails on
 /// purpose. Used by the summary of «Прогнать все скрипты папки».
-const checkExpectations = <String, String>{
+Map<String, String> get checkExpectations => L10n.code == 'ru' ? _expectations : englishExpectations;
+
+String? expectedCheckResult(String name) => _expectations[name] ?? englishExpectations[name];
+
+const _expectations = <String, String>{
   '01 Стоп и пауза': 'limit',
   '02 Свои нажатия не останавливают': 'ok',
   '03 Мышь в угол': 'limit',

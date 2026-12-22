@@ -76,18 +76,28 @@ extension AppControllerFileRules on AppController {
     final now = DateTime.now();
     try {
       final events = _fileWatch.check(
-          fileRules, (p) => _stampOf(fileRulePath(p)), (p, k) => _keyIsYes(fileRulePath(p), k), now);
+        fileRules,
+        (p) => _stampOf(fileRulePath(p)),
+        (p, k) => _keyIsYes(fileRulePath(p), k),
+        now,
+      );
       for (final (r, e) in events) {
         switch (e) {
           case FileEvent.fire:
             if (safeMode) {
-              notify('Автозапуск по файлу', '«${r.path}» изменился, но «${r.script}» не запущен: безопасный режим',
-                  level: 'warn');
+              notify(
+                tr('file_rules.fileTrigger'),
+                tr('file_rules.changedSafeModeBlocked', {'arg0': r.path, 'arg1': r.script}),
+                level: 'warn',
+              );
             } else if (!_fileQueue.any((q) => identical(q.$1, r))) {
               _fileQueue.add((r, r.mode, now));
             }
           case FileEvent.tooSoon:
-            _log('warn', '📄 «${r.path}» изменился, но «${r.script}» запускался меньше ${r.minGapSec} с назад — пропуск');
+            _log(
+              'warn',
+              tr('file_rules.changedButRanLessThan', {'arg0': r.path, 'arg1': r.script, 'arg2': r.minGapSec}),
+            );
           case FileEvent.notReady:
             break;
         }
@@ -104,7 +114,7 @@ extension AppControllerFileRules on AppController {
       // Nobody answered in a minute: not run (the safe choice).
       if (now.difference(ask.$2).inSeconds >= 60) {
         fileAsk = null;
-        _log('warn', '📄 Нет ответа — «${ask.$1.script}» не запущен');
+        _log('warn', tr('file_rules.noResponseSkipped', {'arg0': ask.$1.script}));
         _changed();
       }
       return;
@@ -113,21 +123,32 @@ extension AppControllerFileRules on AppController {
     final (rule, mode, since) = _fileQueue.first;
     if (!fileRules.contains(rule) || !store.exists(rule.script)) {
       _fileQueue.removeAt(0);
-      notify('Автозапуск по файлу', 'Скрипт «${rule.script}» не найден — запуск пропущен', level: 'warn');
+      notify(
+        tr('file_rules.fileTrigger'),
+        tr('file_rules.missingScriptSkipped', {'arg0': rule.script}),
+        level: 'warn',
+      );
       return;
     }
     // Waits while another script works or automation is held back.
     if (!automationOn || busy) {
       if (now.difference(since).inMinutes >= 10) {
         _fileQueue.removeAt(0);
-        notify('Автозапуск по файлу', '«${rule.script}» не запущен: 10 минут было занято', level: 'warn');
+        notify(
+          tr('file_rules.fileTrigger'),
+          tr('file_rules.skippedAfterMinutesBusy', {'arg0': rule.script}),
+          level: 'warn',
+        );
       }
       return;
     }
     _fileQueue.removeAt(0);
     if (mode == FileRunMode.ask) {
       fileAsk = (rule, now);
-      notify('Файл изменился', '«${rule.path}» → запустить «${rule.script}»? Ответ — в полосе сверху окна');
+      notify(
+        tr('file_rules.fileChanged'),
+        tr('file_rules.changedRunRespondInThe', {'arg0': rule.path, 'arg1': rule.script}),
+      );
       _changed();
       return;
     }
@@ -137,8 +158,20 @@ extension AppControllerFileRules on AppController {
   void _startFileRule(FileRule rule, {required bool dry}) {
     rule.lastRun = DateTime.now();
     saveFileRules();
-    notify('Автозапуск по файлу', '«${rule.script}»${dry ? ' (тестовый режим)' : ''}: изменился «${rule.path}»');
-    runByName(rule.script, reason: '📄 Автозапуск по файлу: ${rule.describe()}', dry: dry, via: 'file');
+    notify(
+      tr('file_rules.fileTrigger'),
+      tr('file_rules.triggeredBy', {
+        'arg0': rule.script,
+        'arg1': dry ? tr('file_rules.dryRun') : '',
+        'arg2': rule.path,
+      }),
+    );
+    runByName(
+      rule.script,
+      reason: tr('file_rules.fileTrigger145', {'arg0': rule.describe()}),
+      dry: dry,
+      via: 'file',
+    );
   }
 
   /// The answer in the strip: run (for real or in the test mode) or not.
@@ -149,7 +182,7 @@ extension AppControllerFileRules on AppController {
     if (run && !busy) {
       _startFileRule(ask.$1, dry: dry);
     } else {
-      _log('system', '📄 «${ask.$1.script}» не запущен (отменено)');
+      _log('system', tr('file_rules.canceled', {'arg0': ask.$1.script}));
     }
     _changed();
   }
@@ -159,7 +192,7 @@ extension AppControllerFilePick on AppController {
   /// The system "open file" window; a file in the files folder comes back
   /// as its bare name ("задание.json"), others as a full path.
   String? pickWatchedFile() {
-    final path = backend.pickFile(save: false, title: 'Какой файл отслеживать', ext: '*');
+    final path = backend.pickFile(save: false, title: tr('file_rules.fileToWatch'), ext: '*');
     if (path == null) return null;
     final files = '${paths.files}${Platform.pathSeparator}';
     return path.toLowerCase().startsWith(files.toLowerCase()) ? path.substring(files.length) : path;

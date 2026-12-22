@@ -1,6 +1,8 @@
 // Command palette (Ctrl+K): a search over the actions, pages and settings of
 // the program and the scripts — type a few letters, Enter does it.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,91 +45,227 @@ List<PaletteCommand> paletteCommands(BuildContext context, AppController app, vo
   void toggle(void Function() change, String what, bool on) {
     change();
     app.saveSettings();
-    app.notify('Настройки', '$what: ${on ? 'включено' : 'выключено'}', level: 'ok');
+    app.notify(
+      tr('command_palette.settings'),
+      '$what: ${on ? tr('command_palette.on') : tr('command_palette.off')}',
+      level: 'ok',
+    );
   }
 
   return [
     // Pages
-    PaletteCommand('Скрипты', Icons.code, () => goPage(0), keywords: 'страница редактор список'),
-    PaletteCommand('Инструменты', Icons.my_location, () => goPage(1), keywords: 'страница координаты цвет'),
-    PaletteCommand('Автозапуск', Icons.schedule, () => goPage(2), keywords: 'страница расписание по программе по файлу'),
-    PaletteCommand('История запусков', Icons.history, () => goPage(3), keywords: 'страница фильтры ошибки'),
-    PaletteCommand('Справка', Icons.menu_book, () => goPage(4), keywords: 'страница помощь руководство язык'),
-    PaletteCommand('Картинки', Icons.image_search, () => goPage(5), keywords: 'страница распознавание текст ocr'),
-    PaletteCommand('Буфер обмена', Icons.content_paste, () => goPage(6), keywords: 'страница история копирования'),
-    PaletteCommand('Настройки', Icons.settings, () => goPage(7), keywords: 'страница параметры'),
+    PaletteCommand(
+      tr('command_palette.scripts'),
+      Icons.code,
+      () => goPage(0),
+      keywords: tr('command_palette.pageEditorList'),
+    ),
+    PaletteCommand(
+      tr('command_palette.tools'),
+      Icons.my_location,
+      () => goPage(1),
+      keywords: tr('command_palette.pageCoordinatesColor'),
+    ),
+    PaletteCommand(
+      tr('autorun.autorun'),
+      Icons.schedule,
+      () => goPage(2),
+      keywords: tr('command_palette.pageScheduleProgramFile'),
+    ),
+    PaletteCommand(
+      tr('command_palette.runHistory'),
+      Icons.history,
+      () => goPage(3),
+      keywords: tr('command_palette.pageFiltersErrors'),
+    ),
+    PaletteCommand(
+      tr('help_screen.help'),
+      Icons.menu_book,
+      () => goPage(4),
+      keywords: tr('command_palette.pageGuideManualLanguage'),
+    ),
+    PaletteCommand(
+      tr('command_palette.pictures'),
+      Icons.image_search,
+      () => goPage(5),
+      keywords: tr('command_palette.pageRecognitionTextOcr'),
+    ),
+    PaletteCommand(
+      tr('clipboard.clipboard'),
+      Icons.content_paste,
+      () => goPage(6),
+      keywords: tr('command_palette.pageClipboardHistory'),
+    ),
+    PaletteCommand(
+      tr('command_palette.settings'),
+      Icons.settings,
+      () => goPage(7),
+      keywords: tr('command_palette.pagePreferences'),
+    ),
     // Run
-    PaletteCommand('Запустить открытый скрипт', Icons.play_arrow, () {
+    PaletteCommand(tr('command_palette.runCurrentScript'), Icons.play_arrow, () {
       goPage(0);
       app.run();
-    }, keywords: 'запуск старт пуск'),
-    PaletteCommand('Запустить пошагово', Icons.skip_next, () {
+    }, keywords: tr('command_palette.runStartLaunch')),
+    PaletteCommand(tr('command_palette.runStepByStep'), Icons.skip_next, () {
       goPage(0);
       app.run(step: true);
-    }, keywords: 'отладка шаг'),
-    PaletteCommand('Запустить замедленно', Icons.slow_motion_video, () {
+    }, keywords: tr('command_palette.debugStep')),
+    PaletteCommand(tr('command_palette.runSlowly'), Icons.slow_motion_video, () {
       goPage(0);
       app.run(slow: true);
-    }, keywords: 'отладка медленно'),
-    PaletteCommand('Остановить скрипт или запись', Icons.stop, app.stop, keywords: 'стоп'),
-    PaletteCommand('Пауза / продолжить', Icons.pause, app.togglePause),
-    PaletteCommand('Запись действий', Icons.fiber_manual_record, app.toggleRecording, keywords: 'записать'),
-    PaletteCommand(s.dryRun ? 'Тест без кликов: выключить' : 'Тест без кликов: включить', Icons.science_outlined,
-        () => toggle(() => s.dryRun = !s.dryRun, 'Тест без кликов', !s.dryRun),
-        keywords: 'тестовый режим проверка сухой'),
-    PaletteCommand('Проверить скрипт на ошибки', Icons.rule, app.checkNow, keywords: 'проверка'),
-    PaletteCommand('Профиль последнего запуска', Icons.speed, () => showProfile(context, app),
-        keywords: 'медленно тормозит время профилировщик'),
-    // Scripts
-    PaletteCommand('Новый скрипт…', Icons.note_add_outlined, () => showNewScript(context, app),
-        keywords: 'создать шаблон'),
-    PaletteCommand('Сохранить', Icons.save_outlined, app.save, keywords: 'ctrl+s'),
-    PaletteCommand('Сохранить все скрипты', Icons.save, app.saveAll),
-    PaletteCommand('Поиск по всем скриптам…', Icons.manage_search, () => showScriptSearch(context, app),
-        keywords: 'найти ctrl+shift+f'),
-    PaletteCommand('Корзина…', Icons.restore_from_trash_outlined, () => showTrash(context, app),
-        keywords: 'удалённые вернуть восстановить'),
-    if (app.current != null)
-      PaletteCommand('Прошлые версии скрипта…', Icons.history_edu_outlined, () => showVersions(context, app, app.current!),
-          keywords: 'история сохранения вернуть откатить старый текст'),
-    PaletteCommand('Экспорт всех скриптов в ZIP…', Icons.archive_outlined, app.exportScripts),
-    PaletteCommand('Импорт из ZIP…', Icons.unarchive_outlined, () => importFromZip(context, app)),
-    PaletteCommand('Восстановить примеры', Icons.auto_awesome_outlined, app.restoreExamples),
-    PaletteCommand('Добавить скрипты-проверки настроек', Icons.fact_check_outlined, app.addCheckScripts),
-    // Tools
-    PaletteCommand('Взять координаты кликом', Icons.ads_click, () => app.startPick('point'),
-        keywords: 'точка координаты f6'),
-    PaletteCommand('Взять цвет кликом', Icons.colorize_outlined, () => app.startPick('color'),
-        keywords: 'цвет пипетка пиксель точка'),
-    PaletteCommand('Выделить область', Icons.crop, () => app.startPick('region'),
-        keywords: 'область картинка вырезать'),
-    PaletteCommand('Убрать все точки-ориентиры', Icons.location_off_outlined, app.clearLandmarks,
-        keywords: 'f4 метки'),
-    PaletteCommand('Мини-панель поверх всех окон', Icons.picture_in_picture_alt, () => app.setCompact(true),
-        keywords: 'компактно'),
-    PaletteCommand('Свернуть в трей', Icons.minimize, app.hideToTray, keywords: 'спрятать'),
-    PaletteCommand('Быстрые настройки…', Icons.tune, () => showQuickSettings(context, app)),
-    // Data and settings
-    PaletteCommand('Резервная копия всего…', Icons.backup_outlined, app.saveBackup, keywords: 'бэкап сохранить'),
-    PaletteCommand('Открыть папку с данными', Icons.folder_open, () => app.openFolder(app.paths.base),
-        keywords: 'appdata файлы'),
-    PaletteCommand('Открыть папку files (картинки, JSON)', Icons.folder_outlined,
-        () => app.openFolder(app.paths.files)),
-    PaletteCommand(s.showClicks ? 'Показывать место клика: выключить' : 'Показывать место клика: включить',
-        Icons.radio_button_checked, () => toggle(() => s.showClicks = !s.showClicks, 'Место клика', !s.showClicks),
-        keywords: 'маркер кольцо'),
+    }, keywords: tr('command_palette.debugSlow')),
     PaletteCommand(
-        s.clipHistory ? 'История буфера обмена: выключить' : 'История буфера обмена: включить',
-        Icons.content_paste_go,
-        () => app.setClipHistory(!s.clipHistory),
-        keywords: 'буфер копирование'),
+      tr('command_palette.stopScriptOrRecording'),
+      Icons.stop,
+      app.stop,
+      keywords: tr('command_palette.stop'),
+    ),
+    PaletteCommand(tr('command_palette.pauseResume'), Icons.pause, app.togglePause),
+    PaletteCommand(
+      tr('command_palette.recordActions'),
+      Icons.fiber_manual_record,
+      app.toggleRecording,
+      keywords: tr('command_palette.record'),
+    ),
+    PaletteCommand(
+      s.dryRun ? tr('command_palette.disableDryRun') : tr('command_palette.enableDryRun'),
+      Icons.science_outlined,
+      () => toggle(() => s.dryRun = !s.dryRun, tr('command_palette.dryRun'), !s.dryRun),
+      keywords: tr('command_palette.testSimulationNoClicks'),
+    ),
+    PaletteCommand(
+      tr('command_palette.checkScriptForErrors'),
+      Icons.rule,
+      app.checkNow,
+      keywords: tr('command_palette.check'),
+    ),
+    PaletteCommand(
+      tr('command_palette.lastRunProfile'),
+      Icons.speed,
+      () => showProfile(context, app),
+      keywords: tr('command_palette.slowTimingPerformanceProfiler'),
+    ),
+    // Scripts
+    PaletteCommand(
+      tr('command_palette.newScript'),
+      Icons.note_add_outlined,
+      () => showNewScript(context, app),
+      keywords: tr('command_palette.createTemplate'),
+    ),
+    PaletteCommand(tr('autorun_screen.save'), Icons.save_outlined, app.save, keywords: 'ctrl+s'),
+    PaletteCommand(tr('command_palette.saveAllScripts'), Icons.save, app.saveAll),
+    PaletteCommand(
+      tr('command_palette.searchAllScripts'),
+      Icons.manage_search,
+      () => showScriptSearch(context, app),
+      keywords: tr('command_palette.findCtrlShiftF'),
+    ),
+    PaletteCommand(
+      tr('command_palette.trash'),
+      Icons.restore_from_trash_outlined,
+      () => showTrash(context, app),
+      keywords: tr('command_palette.deletedRestoreRecover'),
+    ),
+    if (app.current != null)
+      PaletteCommand(
+        tr('command_palette.scriptVersions'),
+        Icons.history_edu_outlined,
+        () => showVersions(context, app, app.current!),
+        keywords: tr('command_palette.historyRestorePreviousVersion'),
+      ),
+    PaletteCommand(tr('command_palette.exportAllScriptsToZip'), Icons.archive_outlined, app.exportScripts),
+    PaletteCommand(
+      tr('command_palette.importFromZip'),
+      Icons.unarchive_outlined,
+      () => importFromZip(context, app),
+    ),
+    PaletteCommand(tr('command_palette.restoreExamples'), Icons.auto_awesome_outlined, app.restoreExamples),
+    PaletteCommand(
+      tr('command_palette.addSettingsTestScripts'),
+      Icons.fact_check_outlined,
+      app.addCheckScripts,
+    ),
+    // Tools
+    PaletteCommand(
+      tr('command_palette.pickCoordinates'),
+      Icons.ads_click,
+      () => app.startPick('point'),
+      keywords: tr('command_palette.pointCoordinatesF'),
+    ),
+    PaletteCommand(
+      tr('command_palette.pickColor'),
+      Icons.colorize_outlined,
+      () => app.startPick('color'),
+      keywords: tr('command_palette.colorEyedropperPixelPoint'),
+    ),
+    PaletteCommand(
+      tr('command_palette.selectRegion'),
+      Icons.crop,
+      () => app.startPick('region'),
+      keywords: tr('command_palette.areaImageCapture'),
+    ),
+    PaletteCommand(
+      tr('command_palette.clearAllMarkers'),
+      Icons.location_off_outlined,
+      app.clearLandmarks,
+      keywords: tr('command_palette.fMarkers'),
+    ),
+    PaletteCommand(
+      tr('command_palette.alwaysOnTopMiniPanel'),
+      Icons.picture_in_picture_alt,
+      () => app.setCompact(true),
+      keywords: tr('command_palette.compact'),
+    ),
+    PaletteCommand(
+      tr('command_palette.minimizeToTray'),
+      Icons.minimize,
+      app.hideToTray,
+      keywords: tr('command_palette.hide'),
+    ),
+    PaletteCommand(tr('command_palette.quickSettings'), Icons.tune, () => showQuickSettings(context, app)),
+    // Data and settings
+    PaletteCommand(
+      tr('command_palette.backUpEverything'),
+      Icons.backup_outlined,
+      app.saveBackup,
+      keywords: tr('command_palette.backupSave'),
+    ),
+    PaletteCommand(
+      tr('command_palette.openDataFolder'),
+      Icons.folder_open,
+      () => app.openFolder(app.paths.base),
+      keywords: tr('command_palette.appdataFiles'),
+    ),
+    PaletteCommand(
+      tr('command_palette.openFilesFolderPicturesJson'),
+      Icons.folder_outlined,
+      () => app.openFolder(app.paths.files),
+    ),
+    PaletteCommand(
+      s.showClicks ? tr('command_palette.hideClickLocation') : tr('command_palette.showClickLocation'),
+      Icons.radio_button_checked,
+      () => toggle(() => s.showClicks = !s.showClicks, tr('command_palette.clickLocation'), !s.showClicks),
+      keywords: tr('command_palette.markerRing'),
+    ),
+    PaletteCommand(
+      s.clipHistory
+          ? tr('command_palette.disableClipboardHistory')
+          : tr('command_palette.enableClipboardHistory'),
+      Icons.content_paste_go,
+      () => app.setClipHistory(!s.clipHistory),
+      keywords: tr('command_palette.clipboardCopy'),
+    ),
     if (app.safeMode || app.automationOff || app.automationWaitSec > 0)
-      PaletteCommand('Включить автоматику (выйти из безопасного режима)', Icons.shield_outlined,
-          app.enableAutomationNow,
-          keywords: 'безопасный режим расписание'),
+      PaletteCommand(
+        tr('command_palette.enableAutomationExitSafeMode'),
+        Icons.shield_outlined,
+        app.enableAutomationNow,
+        keywords: tr('command_palette.safeModeSchedule'),
+      ),
     // Scripts by name
     for (final name in app.scripts)
-      PaletteCommand('Открыть скрипт: $name', Icons.description_outlined, () {
+      PaletteCommand(tr('command_palette.openScript', {'arg0': name}), Icons.description_outlined, () {
         app.open(name);
         goPage(0);
       }),
@@ -135,10 +273,7 @@ List<PaletteCommand> paletteCommands(BuildContext context, AppController app, vo
 }
 
 Future<void> showCommandPalette(BuildContext context, AppController app, void Function(int) goPage) =>
-    showDialog<void>(
-      context: context,
-      builder: (c) => _Palette(paletteCommands(context, app, goPage)),
-    );
+    showDialog<void>(context: context, builder: (c) => _Palette(paletteCommands(context, app, goPage)));
 
 class _Palette extends StatefulWidget {
   final List<PaletteCommand> commands;
@@ -161,7 +296,7 @@ class _PaletteState extends State<_Palette> {
   List<PaletteCommand> _found() {
     final scored = [
       for (final c in widget.commands)
-        if (paletteScore(c.title, c.keywords, _query.text) case final s when s > 0) (c, s)
+        if (paletteScore(c.title, c.keywords, _query.text) case final s when s > 0) (c, s),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     return [for (final (c, _) in scored.take(60)) c];
   }
@@ -190,40 +325,47 @@ class _PaletteState extends State<_Palette> {
               if (found.isNotEmpty) _do(found[_sel]);
             },
           },
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                controller: _query,
-                autofocus: true,
-                onChanged: (_) => setState(() => _sel = 0),
-                decoration: const InputDecoration(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextField(
+                  controller: _query,
+                  autofocus: true,
+                  onChanged: (_) => setState(() => _sel = 0),
+                  decoration: InputDecoration(
                     isDense: true,
                     prefixIcon: Icon(Icons.bolt, size: 18),
-                    hintText: 'Что сделать? Например: тест, призрак, корзина, папка с данными…'),
+                    hintText: tr('command_palette.searchCommandsOrScripts'),
+                  ),
+                ),
               ),
-            ),
-            Expanded(
-              child: found.isEmpty
-                  ? const Center(child: Text('Ничего не нашлось', style: TextStyle(color: mutedText)))
-                  : ListView.builder(
-                      itemCount: found.length,
-                      itemBuilder: (_, i) => ListTile(
-                        dense: true,
-                        selected: i == _sel,
-                        selectedTileColor: const Color(0xFF2A2F3A),
-                        leading: Icon(found[i].icon, size: 18),
-                        title: Text(found[i].title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        onTap: () => _do(found[i]),
+              Expanded(
+                child: found.isEmpty
+                    ? Center(
+                        child: Text(tr('command_palette.noResults'), style: TextStyle(color: mutedText)),
+                      )
+                    : ListView.builder(
+                        itemCount: found.length,
+                        itemBuilder: (_, i) => ListTile(
+                          dense: true,
+                          selected: i == _sel,
+                          selectedTileColor: const Color(0xFF2A2F3A),
+                          leading: Icon(found[i].icon, size: 18),
+                          title: Text(found[i].title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onTap: () => _do(found[i]),
+                        ),
                       ),
-                    ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Text('↑↓ — выбрать, Enter — сделать, Esc — закрыть',
-                  style: TextStyle(color: mutedText, fontSize: 11.5)),
-            ),
-          ]),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: Text(
+                  tr('command_palette.selectEnterConfirmEscClose'),
+                  style: TextStyle(color: mutedText, fontSize: 11.5),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

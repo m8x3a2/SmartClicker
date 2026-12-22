@@ -1,7 +1,6 @@
 // The "Scripts" page: list of scripts, toolbar, editor (code or blocks) and log.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../state/app_controller.dart';
 import 'script_list.dart';
 import 'script_toolbar.dart';
@@ -16,22 +15,6 @@ class ScriptsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true): app.save,
-        // Code -> blocks -> both -> code.
-        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            app.setEditorView(switch (app.settings.editorView) {
-              'code' => 'blocks',
-              'blocks' => 'split',
-              _ => 'code',
-            }),
-      },
-      child: _body(context),
-    );
-  }
-
-  Widget _body(BuildContext context) {
     return ListenableBuilder(
       listenable: app,
       builder: (context, _) => Row(

@@ -30,8 +30,10 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
       final spec = askSpec(prompt, c.arg(1, 'default'), c.arg(2, 'options'), line: c.line);
       if (answers.containsKey(prompt)) return spec.pick(answers[prompt]);
       if (unasked.add(prompt)) {
-        log('ask("$prompt"): вопрос не задавался перед запуском (текст вопроса или '
-            'значение по умолчанию вычисляются во время работы) — взято ${stringify(spec.def, quote: true)}', 'warn');
+        log(
+          tr('util.askComputedQuestionOrDefault', {'arg0': prompt, 'arg1': stringify(spec.def, quote: true)}),
+          'warn',
+        );
       }
       return spec.def;
     });
@@ -39,9 +41,9 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
     _def('run_script', (c) async {
       final name = _s(c, c.arg(0), 'run_script');
       final src = _scriptSource(name);
-      if (src == null) c.fail('run_script: скрипт "$name" не найден');
-      if (_nested >= 20) c.fail('run_script: слишком глубокая вложенность скриптов');
-      log('▶ скрипт "$name"');
+      if (src == null) c.fail(tr('util.runScriptScriptNotFound', {'arg0': name}));
+      if (_nested >= 20) c.fail(tr('util.runScriptNestingTooDeep'));
+      log(tr('util.script', {'arg0': name}));
       final program = parseProgram(src, script: name);
       _nested++;
       try {
@@ -60,12 +62,14 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
     _def('use', (c) async {
       final what = _s(c, c.arg(0), 'use');
       final lib = _findScript(what);
-      if (lib == null) c.fail('use: скрипт "$what" не найден');
+      if (lib == null) c.fail(tr('util.useScriptNotFound', {'arg0': what}));
       final main = cfg['main'] as String?;
       if (lib.name == main) {
-        c.fail(_useTarget == null
-            ? 'use: скрипт не может подключить сам себя'
-            : 'use: подключаемый скрипт подключает основной «$main» — получается круг');
+        c.fail(
+          _useTarget == null
+              ? tr('util.useCannotImportTheCurrent')
+              : tr('util.useCircularReferenceTo', {'arg0': main}),
+        );
       }
       final target = _useTarget ?? interp.globals;
       final env = _libraries[lib.name] ?? await _loadLibrary(lib.name, lib.source);
@@ -82,8 +86,7 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
         mine.add(key);
       }
       if (kept.isNotEmpty) {
-        log('use("${lib.name}"): ${kept.join(', ')} — такие имена здесь уже есть (своя функция или команда '
-            'программы), оставлены здешние', 'warn');
+        log(tr('util.useKeepingExistingDefinitionsOf', {'arg0': lib.name, 'arg1': kept.join(', ')}), 'warn');
       }
       return mine.length;
     });
@@ -115,8 +118,7 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
           watchdogMs = v == false || v == null ? 0 : math.max(0, _n(c, v, name)).round();
           _alive();
         default:
-          c.fail('set_option: неизвестная настройка "$name" '
-              '(human, click_offset, time_jitter, type_delay, type_method, action_delay, dry_run, watchdog)');
+          c.fail(tr('util.setOptionUnknownOption', {'arg0': name}));
       }
       return null;
     });
@@ -160,7 +162,7 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
       if (v is String) return v.length;
       if (v is List) return v.length;
       if (v is Map) return v.length;
-      c.fail('len: нужна строка, массив или объект');
+      c.fail(tr('util.lenExpectedStringArrayOr'));
     });
     _def('type_of', (c) => typeName(c.arg(0)), ['typeof']);
     _def('keys', (c) {
@@ -172,11 +174,11 @@ extension ScriptRuntimeBuiltinsUtil on ScriptRuntime {
       try {
         return jsonDecode(_s(c, c.arg(0), 'from_json'));
       } on FormatException catch (e) {
-        c.fail('from_json: некорректный JSON: ${e.message}');
+        c.fail(tr('util.fromJsonInvalidJson', {'arg0': e.message}));
       }
     });
 
-    num n1(CallCtx c) => _n(c, c.arg(0), 'число');
+    num n1(CallCtx c) => _n(c, c.arg(0), tr('catalog.number'));
     final mathFns = <String, BuiltinFn>{
       'abs': (c) => n1(c).abs(),
       'floor': (c) => n1(c).floor(),

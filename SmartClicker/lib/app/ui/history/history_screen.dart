@@ -1,9 +1,13 @@
 // The "History" page: past runs (with error reports), statistics of
 // scripts and notifications.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../state/app_controller.dart';
 import '../../../core/reports/report.dart';
 import '../widgets/status_colors.dart';
@@ -24,17 +28,21 @@ class HistoryPage extends StatelessWidget {
         length: 3,
         child: Column(
           children: [
-            pageHeader('История'),
+            pageHeader(tr('history_screen.history')),
             TabBar(
               tabs: [
-                Tab(text: 'Запуски (${app.history.length})'),
-                const Tab(text: 'По скриптам'),
-                Tab(text: 'Уведомления (${app.notifications.length})'),
+                Tab(text: tr('history_screen.runs', {'arg0': app.history.length})),
+                Tab(text: tr('history_screen.byScript')),
+                Tab(text: tr('history_screen.notifications', {'arg0': app.notifications.length})),
               ],
             ),
             Expanded(
               child: TabBarView(
-                children: [RunsView(app: app, onCopyReport: _copyReport), ScriptStatsList(app: app), _notifications(context)],
+                children: [
+                  RunsView(app: app, onCopyReport: _copyReport),
+                  ScriptStatsList(app: app),
+                  _notifications(context),
+                ],
               ),
             ),
           ],
@@ -43,36 +51,40 @@ class HistoryPage extends StatelessWidget {
     );
   }
 
-  Widget _empty(String text) =>
-      Center(child: Text(text, style: const TextStyle(color: mutedText)));
+  Widget _empty(String text) => Center(
+    child: Text(text, style: const TextStyle(color: mutedText)),
+  );
 
   /// The report with the guide for the AI in front of it.
   void _copyReport(String path) {
     if (!File(path).existsSync()) {
-      app.notify('Отчёта нет', 'Файл удалён: $path', level: 'warn');
+      app.notify(
+        tr('history_screen.reportUnavailable'),
+        tr('history_screen.fileDeleted', {'arg0': path}),
+        level: 'warn',
+      );
       return;
     }
     try {
       final text = readReportText(path);
-      Clipboard.setData(ClipboardData(
-          text: '${aiPrompt(app.paths)}скрипт из отчёта ниже работает не так, '
-              'как нужно. Найди причину и пришли исправленный скрипт целиком.\n\n$text'));
-      app.notify('Отчёт скопирован',
-          'Вставьте его в чат с нейросетью — справка по языку уже внутри',
-          level: 'ok');
+      Clipboard.setData(
+        ClipboardData(
+          text: tr('history_screen.theScriptInThisReport', {'arg0': aiPrompt(app.paths), 'arg1': text}),
+        ),
+      );
+      app.notify(tr('history_screen.reportCopied'), tr('history_screen.pasteTheReportIntoAn'), level: 'ok');
     } catch (e) {
-      app.notify('Не удалось прочитать отчёт', '$e', level: 'error');
+      app.notify(tr('history_screen.couldNotReadReport'), '$e', level: 'error');
     }
   }
 
   Widget _notifications(BuildContext context) {
-    if (app.notifications.isEmpty) return _empty('Уведомлений пока не было');
+    if (app.notifications.isEmpty) return _empty(tr('history_screen.noNotificationsYet'));
     return Column(
       children: [
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton(
-              onPressed: app.clearNotifications, child: const Text('Очистить')),
+          child: TextButton(onPressed: app.clearNotifications, child: Text(tr('history_screen.clear'))),
         ),
         Expanded(
           child: ListView.builder(
@@ -83,8 +95,10 @@ class HistoryPage extends StatelessWidget {
                 dense: true,
                 leading: Icon(Icons.circle, size: 12, color: levelColor(n.level)),
                 title: Text(n.title),
-                subtitle: SelectableText('${timeStamp(n.time)}   ·   ${n.body}',
-                    style: const TextStyle(color: mutedText)),
+                subtitle: SelectableText(
+                  '${timeStamp(n.time)}   ·   ${n.body}',
+                  style: const TextStyle(color: mutedText),
+                ),
               );
             },
           ),

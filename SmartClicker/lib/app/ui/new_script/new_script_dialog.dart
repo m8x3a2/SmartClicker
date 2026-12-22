@@ -25,8 +25,7 @@ class _PickWait {
 _PickWait? _waiting;
 
 /// "New script": pick a template, fill in its blanks, see the code.
-Future<void> showNewScript(BuildContext context, AppController app,
-    {String where = ''}) async {
+Future<void> showNewScript(BuildContext context, AppController app, {String where = ''}) async {
   // The wizard is already open, only hidden for a region: cancel the pick,
   // it comes back with its fields.
   final waiting = _waiting;
@@ -122,8 +121,7 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
 
   /// "Select region": the dialog closes, the screen is free for the pick;
   /// the same dialog comes back with the coordinates in the field.
-  void _pickRegion(TemplateParam p) =>
-      Navigator.pop(context, RegionPickRequest(_t.id, p.id));
+  void _pickRegion(TemplateParam p) => Navigator.pop(context, RegionPickRequest(_t.id, p.id));
 
   void _update() {
     final bad = _t.validate(_values);
@@ -135,7 +133,7 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
     if (_t.validate(_values).isNotEmpty) return;
     var source = _t.build(_values);
     if (_t.id == 'empty' && _name.text.trim().isNotEmpty) {
-      source = source.replaceFirst('Новый скрипт', _name.text.trim());
+      source = source.replaceFirst(builtinTr('new_script_dialog.newScript'), _name.text.trim());
     }
     final err = widget.app.create(_name.text, source: source);
     if (err != null) {
@@ -146,26 +144,25 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
   }
 
   Widget _list(ColorScheme cs) => ListView(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        children: [
-          for (var i = 0; i < scriptTemplates.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: ListTile(
-                dense: true,
-                selected: i == _index,
-                selectedTileColor: cs.secondaryContainer,
-                selectedColor: cs.onSecondaryContainer,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                leading: Icon(scriptTemplates[i].icon),
-                title: Text(scriptTemplates[i].title),
-                subtitle: Text(scriptTemplates[i].subtitle,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                onTap: () => setState(() => _select(i)),
-              ),
-            ),
-        ],
-      );
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+    children: [
+      for (var i = 0; i < scriptTemplates.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: ListTile(
+            dense: true,
+            selected: i == _index,
+            selectedTileColor: cs.secondaryContainer,
+            selectedColor: cs.onSecondaryContainer,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            leading: Icon(scriptTemplates[i].icon),
+            title: Text(scriptTemplates[i].title),
+            subtitle: Text(scriptTemplates[i].subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => setState(() => _select(i)),
+          ),
+        ),
+    ],
+  );
 
   Widget _field(TemplateParam p, String? error) {
     final c = _fields[p.id]!;
@@ -178,12 +175,11 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
           c.text = v;
           _update();
         },
-        itemBuilder: (_) => [
-          for (final n in _pictures) PopupMenuItem(value: n, child: Text(n)),
-        ],
+        itemBuilder: (_) => [for (final n in _pictures) PopupMenuItem(value: n, child: Text(n))],
       );
     }
-    final wide = p.kind == ParamKind.point ||
+    final wide =
+        p.kind == ParamKind.point ||
         p.kind == ParamKind.region ||
         p.kind == ParamKind.image ||
         p.kind == ParamKind.text;
@@ -232,14 +228,13 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
     );
   }
 
-  static final _picture = RegExp(r'^картинки "([^"]*)" нет');
+  static final _picture = RegExp(r'^(?:картинки|picture) "([^"]*)" (?:нет|is missing)');
 
   /// What the check of the generated code says.
   Widget _issues() {
     final bad = _t.validate(_values);
     if (bad.isNotEmpty) {
-      return Text(tr('newScript.fixFields'),
-          style: const TextStyle(color: Color(0xFFFF7B72)));
+      return Text(tr('newScript.fixFields'), style: const TextStyle(color: Color(0xFFFF7B72)));
     }
     final issues = widget.app.checkSource(_code.text);
     if (issues.isEmpty) {
@@ -256,9 +251,10 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                color: _picture.hasMatch(i.message) || !i.error
-                    ? const Color(0xFFE3A008)
-                    : const Color(0xFFFF7B72)),
+              color: _picture.hasMatch(i.message) || !i.error
+                  ? const Color(0xFFE3A008)
+                  : const Color(0xFFFF7B72),
+            ),
           ),
       ],
     );
@@ -283,7 +279,10 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
               initialValue: _index,
               isExpanded: true,
               decoration: InputDecoration(
-                  labelText: tr('newScript.template'), border: const OutlineInputBorder(), isDense: true),
+                labelText: tr('newScript.template'),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
               items: [
                 for (var i = 0; i < scriptTemplates.length; i++)
                   DropdownMenuItem(value: i, child: Text(scriptTemplates[i].title)),
@@ -350,8 +349,10 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-              child: Text(tr('newScript.title'),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              child: Text(
+                tr('newScript.title'),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              ),
             ),
             Expanded(
               child: narrow
@@ -370,16 +371,11 @@ class _NewScriptDialogState extends State<_NewScriptDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(tr('newScript.footer'),
-                        style: const TextStyle(color: _muted, fontSize: 12)),
+                    child: Text(tr('newScript.footer'), style: const TextStyle(color: _muted, fontSize: 12)),
                   ),
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(tr('common.cancel'))),
+                  TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('common.cancel'))),
                   const SizedBox(width: 8),
-                  FilledButton(
-                      onPressed: bad.isEmpty ? _create : null,
-                      child: Text(tr('newScript.create'))),
+                  FilledButton(onPressed: bad.isEmpty ? _create : null, child: Text(tr('newScript.create'))),
                 ],
               ),
             ),

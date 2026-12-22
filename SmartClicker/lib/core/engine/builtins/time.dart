@@ -42,15 +42,27 @@ extension ScriptRuntimeBuiltinsTime on ScriptRuntime {
     _def('wait_until', (c) async {
       final spec = _s(c, c.arg(0, 'time'), 'wait_until');
       final m = RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(spec.trim());
-      if (m == null) c.fail('wait_until: время задаётся как "14:30" или "14:30:00"');
+      if (m == null) c.fail(tr('time.waitUntilUseOr'));
       final now = DateTime.now();
-      var target = DateTime(now.year, now.month, now.day, int.parse(m.group(1)!),
-          int.parse(m.group(2)!), int.parse(m.group(3) ?? '0'));
+      var target = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(m.group(1)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(3) ?? '0'),
+      );
       if (!target.isAfter(now)) target = target.add(const Duration(days: 1));
       final mins = target.difference(now).inMinutes;
-      log('Жду до $spec${target.day != now.day ? ' (завтра)' : ''} — '
-          '${mins >= 60 ? '${mins ~/ 60} ч ${mins % 60} мин' : '$mins мин'}; '
-          'часы сверяются раз в секунду');
+      log(
+        tr('time.waitingUntilCheckingEverySecond', {
+          'arg0': spec,
+          'arg1': target.day != now.day ? tr('time.tomorrow') : '',
+          'arg2': mins >= 60
+              ? tr('app_controller.hMin', {'arg0': mins ~/ 60, 'arg1': mins % 60})
+              : tr('safety.min', {'arg0': mins}),
+        }),
+      );
       await _explicit(() async {
         while (true) {
           final left = target.difference(DateTime.now()).inMilliseconds;
@@ -58,7 +70,14 @@ extension ScriptRuntimeBuiltinsTime on ScriptRuntime {
           await this.sleep(math.min(left, 1000), jitter: false, react: true);
         }
       });
-      log('Дождался $spec (сейчас ${two(DateTime.now().hour)}:${two(DateTime.now().minute)}:${two(DateTime.now().second)})');
+      log(
+        tr('time.reachedNow', {
+          'arg0': spec,
+          'arg1': two(DateTime.now().hour),
+          'arg2': two(DateTime.now().minute),
+          'arg3': two(DateTime.now().second),
+        }),
+      );
       return null;
     });
   }

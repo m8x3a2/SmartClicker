@@ -71,10 +71,7 @@ class _Hints {
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-                child: Text.rich(
-                  span,
-                  style: const TextStyle(fontSize: 12.5, color: _text, height: 1.4),
-                ),
+                child: Text.rich(span, style: const TextStyle(fontSize: 12.5, color: _text, height: 1.4)),
               ),
             ),
           ),
@@ -130,7 +127,7 @@ class _Picture extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Text(
-          'Картинки «$name» нет в папке files',
+          tr('hints.pictureIsMissingFromFiles', {'arg0': name}),
           style: const TextStyle(fontSize: 12, color: Color(0xFFFF7B72)),
         ),
       );
@@ -150,7 +147,8 @@ extension _BlocksEditorStateHints on _BlocksEditorState {
     children: [
       TextSpan(text: '${f.label.replaceAll(RegExp(r'\s*\{\w+\}'), '')}\n', style: _BlocksEditorState._hTitle),
       TextSpan(text: f.hint),
-      if (f.returns != null) TextSpan(text: '\nРезультат: ${f.returns}', style: _BlocksEditorState._hMuted),
+      if (f.returns != null)
+        TextSpan(text: tr('hints.result', {'arg0': f.returns}), style: _BlocksEditorState._hMuted),
       TextSpan(text: '\n${code ?? f.signature}', style: _BlocksEditorState._hCode),
     ],
   );
@@ -160,7 +158,10 @@ extension _BlocksEditorStateHints on _BlocksEditorState {
       : TextSpan(
           children: [
             _blockHintBody(n),
-            TextSpan(text: '\nКомментарий: ${tailText(n.tail!)}', style: _BlocksEditorState._hMuted),
+            TextSpan(
+              text: tr('hints.comment', {'arg0': tailText(n.tail!)}),
+              style: _BlocksEditorState._hMuted,
+            ),
           ],
         );
 
@@ -176,9 +177,10 @@ extension _BlocksEditorStateHints on _BlocksEditorState {
           TextSpan(text: '${n.text}\n', style: _BlocksEditorState._hTitle),
           TextSpan(
             text: user != null
-                ? 'Своя функция из этого скрипта${user.isEmpty ? '' : '; параметры: ${user.join(', ')}'}'
-                : 'Такой команды нет в справочнике: она может быть из скрипта, '
-                      'подключённого use("…") или run_script, — или это опечатка.',
+                ? tr('hints.functionDefinedInThisScript', {
+                    'arg0': user.isEmpty ? '' : tr('hints.parameters', {'arg0': user.join(', ')}),
+                  })
+                : tr('hints.unknownCommandCheckTheSpelling'),
           ),
           TextSpan(text: '\n$shown', style: _BlocksEditorState._hCode),
         ],
@@ -214,9 +216,7 @@ extension _BlocksEditorStateHints on _BlocksEditorState {
       children: [
         body,
         TextSpan(
-          text: item.value
-              ? '\n\nПеретащите в гнездо блока (или в скрипт). Щелчок — в гнездо, где стоит курсор.'
-              : '\n\nПеретащите в скрипт или щёлкните — блок встанет после выделенного.',
+          text: item.value ? tr('hints.dragIntoASlotOr') : tr('hints.dragIntoTheScriptOr'),
           style: _BlocksEditorState._hMuted,
         ),
       ],
@@ -224,47 +224,46 @@ extension _BlocksEditorStateHints on _BlocksEditorState {
   }
 
   String _valueTitle(XShape? s) => switch (s) {
-    XOp(op: final op) => 'Оператор ${_opLabel(op)}',
-    XNot() => 'не',
-    XVar() => 'Переменная',
-    XStr() => 'Текст',
-    XNum() => 'Число',
-    XBool() => 'Да / нет',
-    _ => 'Значение',
+    XOp(op: final op) => tr('hints.operator', {'arg0': _opLabel(op)}),
+    XNot() => tr('hints.not'),
+    XVar() => tr('hints.variable'),
+    XStr() => tr('hints.text'),
+    XNum() => tr('hints.number'),
+    XBool() => tr('hints.yesNo'),
+    _ => tr('block_menus.value'),
   };
 
   String _valueHint(XShape? s) => switch (s) {
     XOp(op: final op) when (opLevels[op] ?? 9) <= 1 =>
-      op == '&&' ? 'Верно, когда верны оба условия.' : 'Верно, когда верно хотя бы одно условие.',
-    XOp(op: final op) when opLevels[op] == 2 || opLevels[op] == 3 =>
-      'Сравнение: даёт true или false. Подходит для «если» и «пока».',
-    XOp() => 'Арифметика: числа (а + ещё и склеивает текст).',
-    XNot() => 'Наоборот: true становится false и наоборот.',
-    XVar() => 'Значение переменной. Имя можно поменять прямо в блоке.',
-    XStr() => 'Текст в кавычках.',
-    XNum() => 'Число: 10, 2.5, проценты 50%, время 1s, случайное 800..1200.',
-    XBool() => 'true — да, false — нет.',
+      op == '&&' ? tr('hints.trueIfBothConditionsAre') : tr('hints.trueIfEitherConditionIs'),
+    XOp(op: final op) when opLevels[op] == 2 || opLevels[op] == 3 => tr('hints.compareValuesToGetTrue'),
+    XOp() => tr('hints.calculateWithNumbersAlsoJoins'),
+    XNot() => tr('hints.reverseTrueAndFalse'),
+    XVar() => tr('hints.variableValueEditItsName'),
+    XStr() => tr('hints.textInQuotes'),
+    XNum() => tr('hints.trySOrARange'),
+    XBool() => tr('hints.trueMeansYesAndFalse'),
     _ => '',
   };
 
   String _kindTitle(BNode n) => switch (n.kind) {
-    BK.ifs => 'если',
-    BK.repeat => n.args.isEmpty ? 'повторять всегда' : 'повторить',
-    BK.whiles => 'пока',
-    BK.withWin => 'в окне',
-    BK.doWhile => 'делать … пока',
-    BK.forIn => 'для каждого',
-    BK.forC => 'цикл for',
-    BK.func => 'функция',
-    BK.ret => 'вернуть',
-    BK.brk => 'выйти из цикла',
-    BK.cont => 'следующий круг',
-    BK.thr => 'ошибка',
-    BK.tryc => 'попробовать',
-    BK.sw => 'выбрать',
-    BK.let => 'переменная',
-    BK.set => 'изменить переменную',
-    BK.comment => 'комментарий',
-    _ => 'код',
+    BK.ifs => tr('hints.if'),
+    BK.repeat => n.args.isEmpty ? tr('hints.forever') : tr('hints.repeat'),
+    BK.whiles => tr('hints.while'),
+    BK.withWin => tr('hints.inWindow'),
+    BK.doWhile => tr('hints.doWhile'),
+    BK.forIn => tr('hints.forEach'),
+    BK.forC => tr('hints.loop'),
+    BK.func => tr('hints.function'),
+    BK.ret => tr('hints.return'),
+    BK.brk => tr('hints.break'),
+    BK.cont => tr('hints.continue'),
+    BK.thr => tr('script_check.error'),
+    BK.tryc => tr('hints.try'),
+    BK.sw => tr('hints.switch'),
+    BK.let => tr('hints.variable563'),
+    BK.set => tr('hints.change'),
+    BK.comment => tr('hints.comment565'),
+    _ => tr('hints.code'),
   };
 }

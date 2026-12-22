@@ -13,9 +13,14 @@ extension AppControllerHotkeys on AppController {
   bool _pressed(String combo) {
     if (combo.isEmpty) return false;
     final down = _comboDown(combo);
-    final hit = AppControllerHotkeys.freshPress(_hotkeyState, combo, down) ||
+    final hit =
+        AppControllerHotkeys.freshPress(_hotkeyState, combo, down) ||
         AppControllerHotkeys.quickPress(
-            _hotkeyFired, combo, backend.comboPresses(AppController.comboVks(combo)), down);
+          _hotkeyFired,
+          combo,
+          backend.comboPresses(AppController.comboVks(combo)),
+          down,
+        );
     // Caps Lock of a hotkey ("capslock+q") also switched capital letters on
     // or off; it is switched back once released (see _onPoll) — only when
     // the hotkey does something now (otherwise the keys go on as usual).
@@ -23,9 +28,12 @@ extension AppControllerHotkeys on AppController {
         combo.contains('+') &&
         AppController.comboVks(combo).contains(0x14) &&
         !_hotkeysSuspended &&
-        AppControllerHotkeys.heldBackHotkeys(settings, state,
-                hasScript: current != null, active: true)
-            .contains(combo)) {
+        AppControllerHotkeys.heldBackHotkeys(
+          settings,
+          state,
+          hasScript: current != null,
+          active: true,
+        ).contains(combo)) {
       _capsRestore = true;
     }
     // The main key of a held-back hotkey does not reach the program, so it
@@ -36,8 +44,7 @@ extension AppControllerHotkeys on AppController {
         (combo.contains('alt') || combo.contains('win')) &&
         settings.holdBackHotkeys &&
         !_hotkeysSuspended &&
-        AppControllerHotkeys.heldBackHotkeys(settings, state, hasScript: current != null)
-            .contains(combo)) {
+        AppControllerHotkeys.heldBackHotkeys(settings, state, hasScript: current != null).contains(combo)) {
       backend.keyEvent('f24', true);
       backend.keyEvent('f24', false);
     }
@@ -48,7 +55,11 @@ extension AppControllerHotkeys on AppController {
   /// counted it, [down] is false already). The first count of a combo, or
   /// one from a new table of combos, is only remembered.
   static bool quickPress(
-      Map<String, ({int gen, int count})> last, String combo, ({int gen, int count})? now, bool down) {
+    Map<String, ({int gen, int count})> last,
+    String combo,
+    ({int gen, int count})? now,
+    bool down,
+  ) {
     if (now == null) {
       last.remove(combo);
       return false;
@@ -70,23 +81,31 @@ extension AppControllerHotkeys on AppController {
   /// Hotkeys that do something during the recording: they are neither
   /// recorded nor passed to the program. All other keys (Esc, pause, keys of
   /// scripts) do nothing then, so they go to the program and get recorded.
-  static List<String> recordingHotkeys(Settings s) =>
-      [s.stopKey, s.recordKey, s.pickKey, s.miniKey, s.ghostKey, s.markKey]
-          .where((k) => k.isNotEmpty)
-          .toList();
+  static List<String> recordingHotkeys(Settings s) => [
+    s.stopKey,
+    s.recordKey,
+    s.pickKey,
+    s.miniKey,
+    s.ghostKey,
+    s.markKey,
+  ].where((k) => k.isNotEmpty).toList();
 
   /// Hotkeys to keep away from other programs right now: only the ones that
   /// do something in this [state] (F12 with nothing running stays F12).
   /// [active] — the same list even when holding back is off in the settings.
-  static List<String> heldBackHotkeys(Settings s, RunState state,
-      {required bool hasScript, bool active = false, bool picking = false}) {
+  static List<String> heldBackHotkeys(
+    Settings s,
+    RunState state, {
+    required bool hasScript,
+    bool active = false,
+    bool picking = false,
+  }) {
     // Esc cancels a pick and must not close something in the program below.
     if (picking) return ['esc', ..._heldBack(s, state, hasScript: hasScript, active: active)];
     return _heldBack(s, state, hasScript: hasScript, active: active);
   }
 
-  static List<String> _heldBack(Settings s, RunState state,
-      {required bool hasScript, required bool active}) {
+  static List<String> _heldBack(Settings s, RunState state, {required bool hasScript, required bool active}) {
     if (!s.holdBackHotkeys && !active) return const [];
     final idle = state == RunState.idle;
     final running = state == RunState.running || state == RunState.paused;
@@ -114,8 +133,7 @@ extension AppControllerHotkeys on AppController {
     final ok = backend.holdBackKeys([for (final k in keys) AppController.comboVks(k)]);
     if (!ok && !_holdBackWarned) {
       _holdBackWarned = true;
-      notify('Горячие клавиши', 'Не удалось перехватить клавиатуру: горячие клавиши работают, '
-          'но доходят и до активной программы', level: 'warn');
+      notify(tr('hotkeys.globalShortcuts'), tr('hotkeys.couldNotInterceptKeysSome'), level: 'warn');
     }
   }
 
@@ -154,9 +172,7 @@ extension AppControllerHotkeys on AppController {
         target = under;
       } else if (settings.recWindow) {
         target = under;
-        final sel = windowSelector(under, backend.windows())
-            .replaceAll(r'\', r'\\')
-            .replaceAll('"', r'\"');
+        final sel = windowSelector(under, backend.windows()).replaceAll(r'\', r'\\').replaceAll('"', r'\"');
         prefix = 'use_window("$sel")\n';
       }
     }
@@ -172,17 +188,23 @@ extension AppControllerHotkeys on AppController {
       coords = settings.recPercent
           ? '${(rx * 100 / area.w).toStringAsFixed(2)}%, ${(ry * 100 / area.h).toStringAsFixed(2)}%'
           : '$rx, $ry';
-      where = 'в окне "${target.title}": $rx, $ry';
+      where = tr('hotkeys.inWindow', {'arg0': target.title, 'arg1': rx, 'arg2': ry});
     } else {
       coords = settings.recPercent
           ? '${c.px.toStringAsFixed(2)}%, ${c.py.toStringAsFixed(2)}%'
           : '${c.x}, ${c.y}';
-      where = 'на экране: ${c.x}, ${c.y}';
+      where = tr('hotkeys.onScreen', {'arg0': c.x, 'arg1': c.y});
     }
     if (canInsert) {
-      insertAtCursor('${prefix}click($coords)  // $where, цвет ${c.hex}\n');
+      insertAtCursor(
+        builtinTr('hotkeys.clickColor', {'arg0': prefix, 'arg1': coords, 'arg2': where, 'arg3': c.hex}),
+      );
     }
-    notify('Точка выбрана', '$where\n$coords   цвет ${c.hex}', level: 'ok');
+    notify(
+      tr('hotkeys.pointSelected'),
+      tr('hotkeys.color', {'arg0': where, 'arg1': coords, 'arg2': c.hex}),
+      level: 'ok',
+    );
   }
 
   void _onPoll() {
@@ -214,19 +236,14 @@ extension AppControllerHotkeys on AppController {
       _syncTray();
       _changed();
     }
-    if (_tick % 8 == 4 &&
-        settings.trayOnMinimize &&
-        !hiddenToTray &&
-        !compact &&
-        backend.isMainMinimized()) {
+    if (_tick % 8 == 4 && settings.trayOnMinimize && !hiddenToTray && !compact && backend.isMainMinimized()) {
       hideToTray();
     }
     _syncHeldBackKeys();
     _checkCornerStop();
     if (!_hotkeysSuspended) {
       if (_pressed(settings.stopKey)) stop(hotkey: true);
-      if (_pressed(settings.stopKey2) &&
-          (isRunning || state == RunState.countdown)) {
+      if (_pressed(settings.stopKey2) && (isRunning || state == RunState.countdown)) {
         stop(hotkey: true);
       }
       if (_pressed(settings.pauseKey)) togglePause();
@@ -246,16 +263,17 @@ extension AppControllerHotkeys on AppController {
       if (_pressed(settings.clipKey) && settings.clipHistory) _onClipHotkey();
       // Hotkey starts have no countdown: the user is already in the right
       // window when pressing the key.
-      if (_pressed(settings.runKey) &&
-          state == RunState.idle &&
-          current != null) {
+      if (_pressed(settings.runKey) && state == RunState.idle && current != null) {
         runByName(current!, via: 'key');
       }
       for (final e in settings.scriptKeys.entries.toList()) {
         if (_pressed(e.value) && state == RunState.idle) {
           if (!store.exists(e.key)) {
-            notify('Клавиша ${e.value.toUpperCase()}',
-                'Скрипт "${e.key}" не найден', level: 'warn');
+            notify(
+              tr('hotkeys.key', {'arg0': e.value.toUpperCase()}),
+              tr('hotkeys.scriptNotFound', {'arg0': e.key}),
+              level: 'warn',
+            );
           } else if (!e.value.contains('shift') && _comboDown('shift')) {
             runWithQuestions(e.key, via: 'key'); // Shift + key: ask the questions first
           } else {
@@ -268,8 +286,7 @@ extension AppControllerHotkeys on AppController {
       recordMs.value = _recorder.elapsedMs;
     }
     if (picking) _pollPick();
-    if ((trackCursor || compact || picking || state == RunState.recording) &&
-        _tick % 4 == 0) {
+    if ((trackCursor || compact || picking || state == RunState.recording) && _tick % 4 == 0) {
       cursor.value = readCursor();
     }
   }

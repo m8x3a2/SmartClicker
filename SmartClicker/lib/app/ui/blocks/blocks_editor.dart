@@ -1,6 +1,8 @@
 // Block constructor: the widget, its state and syncing with the code.
 // Parts: actions, menus, canvas, palette, hints, slots, render/.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -42,12 +44,7 @@ const _railBg = Color(0xFF181A20);
 
 const _text = Color(0xFFD7DAE0);
 
-const _wordStyle = TextStyle(
-  color: Colors.white,
-  fontSize: 13,
-  fontWeight: FontWeight.w600,
-  height: 1.25,
-);
+const _wordStyle = TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600, height: 1.25);
 
 /// Words of blocks shown as code.
 const _codeWordStyle = TextStyle(
@@ -84,8 +81,7 @@ class BlocksHost {
   /// Lets the user click a point (`point`) or mark a region (`region`);
   /// [line] is the line of the block (a `use_window` above it counts).
   /// [done] gets the coordinates as code and the colour of the point.
-  final void Function(String mode, int line, void Function(List<String> values, String color) done)?
-  pick;
+  final void Function(String mode, int line, void Function(List<String> values, String color) done)? pick;
   final void Function(String title, String text)? notify;
   const BlocksHost({
     this.imagePath,
@@ -261,12 +257,8 @@ class _BlocksEditorState extends State<BlocksEditor> {
     _onLines();
   }
 
-  Listenable _merge() => Listenable.merge([
-    _runNode,
-    _errNode,
-    _caretNode,
-    if (widget.breakpoints != null) widget.breakpoints!,
-  ]);
+  Listenable _merge() =>
+      Listenable.merge([_runNode, _errNode, _caretNode, if (widget.breakpoints != null) widget.breakpoints!]);
 
   @override
   void didUpdateWidget(BlocksEditor old) {
@@ -362,20 +354,14 @@ class _BlocksEditorState extends State<BlocksEditor> {
 
   /// Changes the blocks and writes the code back. Edits with the same
   /// [group] (typing in one slot) are undone together.
-  void _apply(
-    void Function(BlockDoc doc) change, {
-    String? group,
-    BNode? Function(BlockDoc doc)? select,
-  }) {
+  void _apply(void Function(BlockDoc doc) change, {String? group, BNode? Function(BlockDoc doc)? select}) {
     final doc = _doc;
     if (doc == null || widget.readOnly || _error != null) return;
     _hints.hideAll();
     final before = widget.controller.text;
     change(doc);
     final picked = select?.call(doc);
-    final selPath = picked != null && doc.all.any((n) => identical(n, picked))
-        ? doc.pathOf(picked)
-        : null;
+    final selPath = picked != null && doc.all.any((n) => identical(n, picked)) ? doc.pathOf(picked) : null;
     final code = doc.code();
     if (code == before) {
       setState(() {});
@@ -467,8 +453,7 @@ class _BlocksEditorState extends State<BlocksEditor> {
                 child: Stack(
                   children: [
                     _canvas(),
-                    if (_error != null)
-                      Positioned(top: 0, left: 0, right: 0, child: _errorBanner()),
+                    if (_error != null) Positioned(top: 0, left: 0, right: 0, child: _errorBanner()),
                     if (showFloat)
                       Positioned(
                         left: 0,
@@ -479,11 +464,7 @@ class _BlocksEditorState extends State<BlocksEditor> {
                         // but out of the way of the drop places.
                         child: Offstage(
                           offstage: _dragging != null,
-                          child: Material(
-                            elevation: 10,
-                            color: const Color(0xFF1B1D23),
-                            child: _flyout(),
-                          ),
+                          child: Material(elevation: 10, color: const Color(0xFF1B1D23), child: _flyout()),
                         ),
                       ),
                   ],

@@ -1,6 +1,8 @@
 // Win32 names are kept as-is for readability.
 // ignore_for_file: non_constant_identifier_names
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:ffi';
 import 'dart:io' show Platform, exit;
 import 'dart:isolate';
@@ -28,7 +30,14 @@ part 'clipboard_windows.dart';
 part 'freeze_window.dart';
 
 class WindowsBackend
-    with _SystemWindows, _ProgramWindow, _KeyHook, _StartupEntry, _LandmarksWindow, _ClipboardWindows, _FreezeWindow
+    with
+        _SystemWindows,
+        _ProgramWindow,
+        _KeyHook,
+        _StartupEntry,
+        _LandmarksWindow,
+        _ClipboardWindows,
+        _FreezeWindow
     implements PlatformBackend {
   @override
   String get name => 'windows';
@@ -37,8 +46,7 @@ class WindowsBackend
   int get ownPid => _GetCurrentProcessId();
 
   @override
-  String? pickFile(
-      {required bool save, required String title, String defaultName = '', String ext = 'zip'}) {
+  String? pickFile({required bool save, required String title, String defaultName = '', String ext = 'zip'}) {
     try {
       return super.pickFile(save: save, title: title, defaultName: defaultName, ext: ext);
     } finally {
@@ -47,8 +55,7 @@ class WindowsBackend
   }
 
   @override
-  ({int w, int h}) screenSize() =>
-      (w: _GetSystemMetrics(0), h: _GetSystemMetrics(1));
+  ({int w, int h}) screenSize() => (w: _GetSystemMetrics(0), h: _GetSystemMetrics(1));
 
   @override
   Pt cursorPos() {
@@ -110,7 +117,9 @@ class WindowsBackend
           d.setUint32(12, e.$3 | 2, Endian.little);
           _SendInput(1, buf, _inputSize);
         }
-        throw StateError('Не удалось отправить клавиши: $sent из ${events.length}, код Windows $error');
+        throw StateError(
+          tr('windows_backend.sentOfKeyEventsWindows', {'arg0': sent, 'arg1': events.length, 'arg2': error}),
+        );
       }
     } finally {
       calloc.free(buf);
@@ -136,7 +145,7 @@ class WindowsBackend
   void mouseButton(String button, bool down) {
     final b = _mouseButtons[button];
     if (b == null) {
-      throw ArgumentError('неизвестная кнопка мыши "$button" (left, right, middle)');
+      throw ArgumentError(tr('windows_backend.unknownMouseButtonLeftRight', {'arg0': button}));
     }
     _mouseInput(0, 0, 0, down ? b.down : b.up);
   }
@@ -153,7 +162,7 @@ class WindowsBackend
   @override
   void keyEvent(String key, bool down) {
     final vk = vkByName[key.toLowerCase()];
-    if (vk == null) throw ArgumentError('неизвестная клавиша "$key"');
+    if (vk == null) throw ArgumentError(tr('windows_backend.unknownKey', {'arg0': key}));
     _vkEvent(vk, down);
   }
 
@@ -186,8 +195,11 @@ class WindowsBackend
   /// The person holds Shift, Ctrl, Alt or Win: a real key would combine with
   /// it into a shortcut, so characters go as Unicode then.
   bool _userModifiersDown() =>
-      _physicallyDown(0x10) || _physicallyDown(0x11) || _physicallyDown(0x12) ||
-      _physicallyDown(0x5B) || _physicallyDown(0x5C);
+      _physicallyDown(0x10) ||
+      _physicallyDown(0x11) ||
+      _physicallyDown(0x12) ||
+      _physicallyDown(0x5B) ||
+      _physicallyDown(0x5C);
 
   /// Presses [vk] for one character, with Shift when [shift].
   void _sendCharKey(int vk, bool shift) {
@@ -259,8 +271,15 @@ class WindowsBackend
         for (final candidate in candidates) {
           for (final caps in [0, 1]) {
             state[0x14] = caps;
-            final n = _ToUnicodeEx(vk, _MapVirtualKeyW(vk, 0),
-                state, buf, 8, 4, candidate); // Preserve dead-key state.
+            final n = _ToUnicodeEx(
+              vk,
+              _MapVirtualKeyW(vk, 0),
+              state,
+              buf,
+              8,
+              4,
+              candidate,
+            ); // Preserve dead-key state.
             if (n != 1 || buf[0] != unit) {
               exact = false;
               break;
@@ -350,15 +369,12 @@ class WindowsBackend
     // it. That is the thread of our window; from any other thread the hook
     // would never be answered and the mouse of the whole system would lag.
     final hwnd = _findMainWindow();
-    if (hwnd == 0 ||
-        _GetWindowThreadProcessId(hwnd, nullptr) != _GetCurrentThreadId()) {
+    if (hwnd == 0 || _GetWindowThreadProcessId(hwnd, nullptr) != _GetCurrentThreadId()) {
       return false;
     }
     _wheelSink = onWheel;
-    final proc = NativeCallable<_HookProc>.isolateLocal(_mouseHook,
-        exceptionalReturn: 0);
-    _wheelHook = _SetWindowsHookExW(
-        14, proc.nativeFunction, _GetModuleHandleW(nullptr), 0); // WH_MOUSE_LL
+    final proc = NativeCallable<_HookProc>.isolateLocal(_mouseHook, exceptionalReturn: 0);
+    _wheelHook = _SetWindowsHookExW(14, proc.nativeFunction, _GetModuleHandleW(nullptr), 0); // WH_MOUSE_LL
     if (_wheelHook == 0) {
       proc.close();
       _wheelSink = null;
@@ -401,8 +417,7 @@ class WindowsBackend
       if (shift) state[0x10] = 0x80;
       if ((_GetKeyState(0x14) & 1) != 0) state[0x14] = 1; // Caps Lock
       // Flag 4: do not disturb the system's own keyboard state.
-      final n = _ToUnicodeEx(
-          vk, _MapVirtualKeyW(vk, 0), state, buf, 8, 4, layout);
+      final n = _ToUnicodeEx(vk, _MapVirtualKeyW(vk, 0), state, buf, 8, 4, layout);
       if (n != 1 || buf[0] < 0x20 || buf[0] == 0x7F) return null;
       return String.fromCharCode(buf[0]);
     } finally {

@@ -4,6 +4,8 @@
 // ABI (the table only grows at the end).
 // ignore_for_file: non_constant_identifier_names
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -42,31 +44,34 @@ class Ort {
     try {
       lib = DynamicLibrary.open(path);
     } catch (e) {
-      throw OrtException('не удалось загрузить $path: $e');
+      throw OrtException(tr('ort.cannotLoad', {'arg0': path, 'arg1': e}));
     }
-    final base = lib.lookupFunction<Pointer<IntPtr> Function(),
-        Pointer<IntPtr> Function()>('OrtGetApiBase')();
-    if (base == nullptr) throw OrtException('ONNX Runtime: нет OrtGetApiBase');
-    final api = Pointer<NativeFunction<Pointer<IntPtr> Function(Uint32)>>.fromAddress(
-            base[0])
+    final base = lib.lookupFunction<Pointer<IntPtr> Function(), Pointer<IntPtr> Function()>(
+      'OrtGetApiBase',
+    )();
+    if (base == nullptr) throw OrtException(tr('ort.onnxRuntimeIsMissingOrtgetapibase'));
+    final api = Pointer<NativeFunction<Pointer<IntPtr> Function(Uint32)>>.fromAddress(base[0])
         .asFunction<Pointer<IntPtr> Function(int)>()(_apiVersion);
     if (api == nullptr) {
-      throw OrtException('ONNX Runtime в $path слишком старый');
+      throw OrtException(tr('ort.outdatedOnnxRuntimeIn', {'arg0': path}));
     }
     final ort = Ort._(api);
     final out = calloc<Pointer<Void>>();
     final id = 'smartclicker'.toNativeUtf8();
     try {
       // CreateEnv(level = WARNING, logid, out)
-      ort._check(ort._fn<IntPtr Function(Int32, Pointer<Utf8>, _PP)>(3)
-          .asFunction<int Function(int, Pointer<Utf8>, _PP)>()(2, id, out));
+      ort._check(
+        ort
+            ._fn<IntPtr Function(Int32, Pointer<Utf8>, _PP)>(3)
+            .asFunction<int Function(int, Pointer<Utf8>, _PP)>()(2, id, out),
+      );
       ort._env = out.value;
       // CreateCpuMemoryInfo(OrtArenaAllocator = 1, OrtMemTypeDefault = 0, out)
-      ort._check(ort._fn<IntPtr Function(Int32, Int32, _PP)>(69)
-          .asFunction<int Function(int, int, _PP)>()(1, 0, out));
+      ort._check(
+        ort._fn<IntPtr Function(Int32, Int32, _PP)>(69).asFunction<int Function(int, int, _PP)>()(1, 0, out),
+      );
       ort._mem = out.value;
-      ort._check(ort._fn<IntPtr Function(_PP)>(78)
-          .asFunction<int Function(_PP)>()(out));
+      ort._check(ort._fn<IntPtr Function(_PP)>(78).asFunction<int Function(_PP)>()(out));
       ort._alloc = out.value;
     } finally {
       calloc.free(out);
@@ -75,8 +80,7 @@ class Ort {
     return ort;
   }
 
-  Pointer<NativeFunction<T>> _fn<T extends Function>(int index) =>
-      Pointer.fromAddress(_api[index]);
+  Pointer<NativeFunction<T>> _fn<T extends Function>(int index) => Pointer.fromAddress(_api[index]);
 
   /// Turns a non-null OrtStatus into an exception.
   void _check(int status) {
@@ -99,13 +103,14 @@ class Ort {
     try {
       _check(_fn<IntPtr Function(_PP)>(10).asFunction<int Function(_PP)>()(out));
       opts = out.value;
-      _check(_fn<IntPtr Function(_P, Int32)>(24)
-          .asFunction<int Function(_P, int)>()(opts, threads));
-      _check(_fn<IntPtr Function(_P, Int32)>(23)
-          .asFunction<int Function(_P, int)>()(opts, 99)); // all optimizations
-      _check(_fn<IntPtr Function(_P, Pointer<Utf16>, _P, _PP)>(7)
-          .asFunction<int Function(_P, Pointer<Utf16>, _P, _PP)>()(
-          _env, path, opts, out));
+      _check(_fn<IntPtr Function(_P, Int32)>(24).asFunction<int Function(_P, int)>()(opts, threads));
+      _check(
+        _fn<IntPtr Function(_P, Int32)>(23).asFunction<int Function(_P, int)>()(opts, 99),
+      ); // all optimizations
+      _check(
+        _fn<IntPtr Function(_P, Pointer<Utf16>, _P, _PP)>(7)
+            .asFunction<int Function(_P, Pointer<Utf16>, _P, _PP)>()(_env, path, opts, out),
+      );
       final s = out.value;
       return OrtSession._(this, s, _name(s, 36), _name(s, 37));
     } finally {
@@ -119,13 +124,13 @@ class Ort {
   Pointer<Utf8> _name(_P session, int fnIndex) {
     final out = calloc<Pointer<Utf8>>();
     try {
-      _check(_fn<IntPtr Function(_P, IntPtr, _P, Pointer<Pointer<Utf8>>)>(fnIndex)
-          .asFunction<int Function(_P, int, _P, Pointer<Pointer<Utf8>>)>()(
-          session, 0, _alloc, out));
+      _check(
+        _fn<IntPtr Function(_P, IntPtr, _P, Pointer<Pointer<Utf8>>)>(fnIndex)
+            .asFunction<int Function(_P, int, _P, Pointer<Pointer<Utf8>>)>()(session, 0, _alloc, out),
+      );
       // Copy: the original belongs to the runtime's allocator.
       final copy = out.value.toDartString().toNativeUtf8();
-      _check(_fn<IntPtr Function(_P, _P)>(76)
-          .asFunction<int Function(_P, _P)>()(_alloc, out.value.cast()));
+      _check(_fn<IntPtr Function(_P, _P)>(76).asFunction<int Function(_P, _P)>()(_alloc, out.value.cast()));
       return copy;
     } finally {
       calloc.free(out);
@@ -154,40 +159,66 @@ class OrtSession {
         dims[i] = shape[i];
       }
       // CreateTensorWithDataAsOrtValue(mem, data, bytes, shape, rank, FLOAT = 1, out)
-      o._check(o
-          ._fn<IntPtr Function(_P, _P, IntPtr, Pointer<Int64>, IntPtr, Int32, _PP)>(49)
-          .asFunction<int Function(_P, _P, int, Pointer<Int64>, int, int, _PP)>()(
-          o._mem, buf.cast(), data.length * 4, dims, shape.length, 1, out));
+      o._check(
+        o
+            ._fn<IntPtr Function(_P, _P, IntPtr, Pointer<Int64>, IntPtr, Int32, _PP)>(49)
+            .asFunction<int Function(_P, _P, int, Pointer<Int64>, int, int, _PP)>()(
+          o._mem,
+          buf.cast(),
+          data.length * 4,
+          dims,
+          shape.length,
+          1,
+          out,
+        ),
+      );
       input = out.value;
       names[0] = _input;
       names[1] = _output;
       values[0] = input;
       values[1] = nullptr;
       // Run(session, options, inNames, inputs, 1, outNames, 1, outputs)
-      o._check(o
-          ._fn<IntPtr Function(_P, _P, Pointer<Pointer<Utf8>>, _PP, IntPtr,
-              Pointer<Pointer<Utf8>>, IntPtr, _PP)>(9)
-          .asFunction<int Function(_P, _P, Pointer<Pointer<Utf8>>, _PP, int,
-              Pointer<Pointer<Utf8>>, int, _PP)>()(
-          _session, nullptr, names, values, 1, names + 1, 1, values + 1));
+      o._check(
+        o
+            ._fn<
+              IntPtr Function(
+                _P,
+                _P,
+                Pointer<Pointer<Utf8>>,
+                _PP,
+                IntPtr,
+                Pointer<Pointer<Utf8>>,
+                IntPtr,
+                _PP,
+              )
+            >(9)
+            .asFunction<
+              int Function(_P, _P, Pointer<Pointer<Utf8>>, _PP, int, Pointer<Pointer<Utf8>>, int, _PP)
+            >()(_session, nullptr, names, values, 1, names + 1, 1, values + 1),
+      );
       result = values[1];
 
-      o._check(o._fn<IntPtr Function(_P, _PP)>(65)
-          .asFunction<int Function(_P, _PP)>()(result, out));
+      o._check(o._fn<IntPtr Function(_P, _PP)>(65).asFunction<int Function(_P, _PP)>()(result, out));
       info = out.value;
       final rank = calloc<IntPtr>();
-      o._check(o._fn<IntPtr Function(_P, Pointer<IntPtr>)>(61)
-          .asFunction<int Function(_P, Pointer<IntPtr>)>()(info, rank));
+      o._check(
+        o._fn<IntPtr Function(_P, Pointer<IntPtr>)>(61).asFunction<int Function(_P, Pointer<IntPtr>)>()(
+          info,
+          rank,
+        ),
+      );
       final n = rank.value;
       calloc.free(rank);
       final outDims = calloc<Int64>(n);
-      o._check(o._fn<IntPtr Function(_P, Pointer<Int64>, IntPtr)>(62)
-          .asFunction<int Function(_P, Pointer<Int64>, int)>()(info, outDims, n));
+      o._check(
+        o
+            ._fn<IntPtr Function(_P, Pointer<Int64>, IntPtr)>(62)
+            .asFunction<int Function(_P, Pointer<Int64>, int)>()(info, outDims, n),
+      );
       final outShape = [for (var i = 0; i < n; i++) outDims[i]];
       calloc.free(outDims);
       final count = outShape.fold<int>(1, (a, b) => a * b);
-      o._check(o._fn<IntPtr Function(_P, _PP)>(51)
-          .asFunction<int Function(_P, _PP)>()(result, out));
+      o._check(o._fn<IntPtr Function(_P, _PP)>(51).asFunction<int Function(_P, _PP)>()(result, out));
       final copy = Float32List.fromList(out.value.cast<Float>().asTypedList(count));
       return OrtTensor(copy, outShape);
     } finally {

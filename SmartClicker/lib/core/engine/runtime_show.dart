@@ -11,13 +11,13 @@ extension _RuntimeShow on ScriptRuntime {
     // show("Убито", kills) — set or update; show("Убито") — remove.
     _def('show', (c) {
       final label = _s(c, c.arg(0, 'label'), 'show').trim();
-      if (label.isEmpty) c.fail('show: подпись не может быть пустой — show("Убито", kills)');
+      if (label.isEmpty) c.fail(tr('runtime_show.showLabelCannotBeEmpty'));
       if (c.args.length < 2) {
         _showValue(label, null);
         return null;
       }
       if (!_shown.containsKey(label) && _shown.length >= showLimit) {
-        c.fail('show: на панели помещается $showLimit значения — уберите лишнее: show("$label") без значения');
+        c.fail(tr('runtime_show.showLimitOfValuesUse', {'arg0': showLimit, 'arg1': label}));
       }
       _showValue(label, stringify(c.arg(1)));
       return null;

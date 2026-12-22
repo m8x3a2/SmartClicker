@@ -21,15 +21,17 @@ extension AppControllerTrash on AppController {
     try {
       trash.put('script', name, store.pathOf(name), text: unsaved);
     } catch (e) {
-      notify('Не удалось удалить', '$e', level: 'error');
+      notify(tr('trash.deleteFailed'), '$e', level: 'error');
     }
   }
 
   /// A free name like [name]: «Бой», «Бой (восстановлен)», «Бой (восстановлен 2)».
   static String _freeName(String name, bool Function(String) taken) {
     if (!taken(name)) return name;
-    for (var i = 1;; i++) {
-      final n = i == 1 ? '$name (восстановлен)' : '$name (восстановлен $i)';
+    for (var i = 1; ; i++) {
+      final n = i == 1
+          ? tr('trash.restored', {'arg0': name})
+          : tr('trash.restored311', {'arg0': name, 'arg1': i});
       if (!taken(n)) return n;
     }
   }
@@ -40,7 +42,7 @@ extension AppControllerTrash on AppController {
     if (item == null) {
       trash.forget(e);
       _changed();
-      return 'В корзине нет файла — запись убрана';
+      return tr('trash.missingFileRemovedFromTrash');
     }
     var where = e.name;
     try {
@@ -56,15 +58,17 @@ extension AppControllerTrash on AppController {
           picturesChanged.value++;
         default: // a folder or all scripts: merged back, taken names renamed
           _mergeBack(item as Directory, e.name.isEmpty ? paths.scripts : store.folderPathOf(e.name));
-          where = e.name.isEmpty ? 'список скриптов' : e.name;
+          where = e.name.isEmpty ? tr('trash.scriptList') : e.name;
       }
     } catch (err) {
-      return 'Не получилось вернуть: $err';
+      return tr('trash.restoreFailed', {'arg0': err});
     }
     trash.forget(e);
     _refresh();
     _changed();
-    return where == e.name || e.kind == 'folder' ? 'Возвращено: $where' : 'Возвращено как «$where» (имя было занято)';
+    return where == e.name || e.kind == 'folder'
+        ? tr('trash.restored315', {'arg0': where})
+        : tr('trash.restoredAsBecauseTheName', {'arg0': where});
   }
 
   void _mergeBack(Directory src, String dst) {
@@ -77,7 +81,9 @@ extension AppControllerTrash on AppController {
         final ext = dot > 0 ? rel.substring(dot) : '';
         var i = 1;
         do {
-          to = File('$dst$stem${i == 1 ? ' (восстановлен)' : ' (восстановлен $i)'}$ext');
+          to = File(
+            '$dst$stem${i == 1 ? tr('trash.restored317') : tr('trash.restored318', {'arg0': i})}$ext',
+          );
           i++;
         } while (to.existsSync());
       }

@@ -2,6 +2,8 @@
 // scripts it runs; reading such a ZIP (or an export of all scripts) back,
 // with the commands inside that can do harm on this computer.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -46,9 +48,12 @@ class SharePlan {
 
 /// Collects [main], the scripts it runs with run_script and every picture
 /// they mention. [scripts] — all scripts (name → text).
-SharePlan planShare(String main, Map<String, String> scripts,
-    {required bool Function(String picture) pictureExists,
-    Set<String> pictureReaders = const {}}) {
+SharePlan planShare(
+  String main,
+  Map<String, String> scripts, {
+  required bool Function(String picture) pictureExists,
+  Set<String> pictureReaders = const {},
+}) {
   final order = <String>[];
   final pictures = <String>[];
   final missing = <String>[];
@@ -89,15 +94,16 @@ SharePlan planShare(String main, Map<String, String> scripts,
 }
 
 /// The ZIP of [plan]: scripts/…cks, files/…png and the description.
-Uint8List encodeShare(SharePlan plan, Map<String, String> scripts,
-    List<int>? Function(String picture) readPicture) {
+Uint8List encodeShare(
+  SharePlan plan,
+  Map<String, String> scripts,
+  List<int>? Function(String picture) readPicture,
+) {
   final files = <String, List<int>>{
-    shareManifestName: utf8.encode(const JsonEncoder.withIndent('  ').convert({
-      'format': 1,
-      'main': plan.main,
-      'scripts': plan.scripts,
-      'pictures': plan.pictures,
-    })),
+    shareManifestName: utf8.encode(
+      const JsonEncoder.withIndent('  ')
+          .convert({'format': 1, 'main': plan.main, 'scripts': plan.scripts, 'pictures': plan.pictures}),
+    ),
     for (final s in plan.scripts) 'scripts/$s${ScriptStore.ext}': utf8.encode(scripts[s]!),
   };
   for (final p in plan.pictures) {
@@ -162,14 +168,14 @@ class Danger {
 }
 
 /// Commands worth a warning before a foreign script is added.
-const dangerousCommands = {
-  'run_command': 'выполняет любую команду Windows',
-  'system_power': 'может выключить, перезагрузить или усыпить компьютер',
-  'kill_process': 'закрывает программы',
-  'write_file': 'записывает файлы на диск',
-  'append_file': 'дописывает в файлы на диске',
-  'write_json': 'записывает JSON-файлы на диске',
-  'launch': 'запускает программы, файлы или ссылки',
+Map<String, String> get dangerousCommands => {
+  'run_command': tr('share_pack.runsArbitraryWindowsCommands'),
+  'system_power': tr('share_pack.canShutDownRestartOr'),
+  'kill_process': tr('share_pack.closesPrograms'),
+  'write_file': tr('share_pack.writesFilesToDisk'),
+  'append_file': tr('share_pack.appendsToFilesOnDisk'),
+  'write_json': tr('share_pack.writesJsonFiles'),
+  'launch': tr('share_pack.opensProgramsFilesOrLinks'),
 };
 
 /// Dangerous commands in [source] of script [script], in order.
@@ -205,8 +211,7 @@ List<Danger> findDangers(String script, String source) {
   return found;
 }
 
-String _camel(String snake) =>
-    snake.replaceAllMapped(RegExp('_([a-z])'), (m) => m[1]!.toUpperCase());
+String _camel(String snake) => snake.replaceAllMapped(RegExp('_([a-z])'), (m) => m[1]!.toUpperCase());
 
 // ------------------------------------------------------------------- import
 
@@ -226,7 +231,7 @@ class ImportItem {
   final bool same;
   ImportAction action;
   ImportItem(this.picture, this.name, {required this.exists, required this.same})
-      : action = !exists ? ImportAction.add : (same ? ImportAction.skip : ImportAction.rename);
+    : action = !exists ? ImportAction.add : (same ? ImportAction.skip : ImportAction.rename);
 }
 
 /// What an import will do: the items and the dangerous commands.
@@ -241,13 +246,21 @@ class ImportPlan {
 
   /// The text of my script with this name (for «Различия»), or null.
   final String? Function(String script) mine;
-  const ImportPlan(this.archive, this.items, this.dangers,
-      {required this.scriptTaken, required this.pictureTaken, required this.mine});
+  const ImportPlan(
+    this.archive,
+    this.items,
+    this.dangers, {
+    required this.scriptTaken,
+    required this.pictureTaken,
+    required this.mine,
+  });
 }
 
-ImportPlan planImport(ShareArchive a,
-    {required String? Function(String script) existingScript,
-    required Uint8List? Function(String picture) existingPicture}) {
+ImportPlan planImport(
+  ShareArchive a, {
+  required String? Function(String script) existingScript,
+  required Uint8List? Function(String picture) existingPicture,
+}) {
   bool sameBytes(Uint8List x, Uint8List y) {
     if (x.length != y.length) return false;
     for (var i = 0; i < x.length; i++) {
@@ -256,34 +269,35 @@ ImportPlan planImport(ShareArchive a,
     return true;
   }
 
-  final names = [
-    if (a.main != null) a.main!,
-    ...a.scripts.keys.where((n) => n != a.main),
-  ];
+  final names = [if (a.main != null) a.main!, ...a.scripts.keys.where((n) => n != a.main)];
   ImportItem script(String n) {
     final old = existingScript(n);
-    return ImportItem(false, n,
-        exists: old != null, same: old != null && old.trim() == a.scripts[n]!.trim());
+    return ImportItem(false, n, exists: old != null, same: old != null && old.trim() == a.scripts[n]!.trim());
   }
 
   ImportItem picture(String n) {
     final old = existingPicture(n);
-    return ImportItem(true, n,
-        exists: old != null, same: old != null && sameBytes(old, a.pictures[n]!));
+    return ImportItem(true, n, exists: old != null, same: old != null && sameBytes(old, a.pictures[n]!));
   }
 
   final items = [...names.map(script), ...a.pictures.keys.map(picture)];
   final dangers = [for (final n in names) ...findDangers(n, a.scripts[n]!)];
-  return ImportPlan(a, items, dangers,
-      scriptTaken: (n) => existingScript(n) != null,
-      pictureTaken: (n) => existingPicture(n) != null,
-      mine: existingScript);
+  return ImportPlan(
+    a,
+    items,
+    dangers,
+    scriptTaken: (n) => existingScript(n) != null,
+    pictureTaken: (n) => existingPicture(n) != null,
+    mine: existingScript,
+  );
 }
 
 /// Free name for a renamed item: "имя (импорт)", "имя (импорт 2)"…
 String importName(String name, bool Function(String) taken) {
   var n = 1;
-  String candidate() => n == 1 ? '$name (импорт)' : '$name (импорт $n)';
+  String candidate() => n == 1
+      ? tr('share_pack.import', {'arg0': name})
+      : tr('share_pack.import2474', {'arg0': name, 'arg1': n});
   while (taken(candidate())) {
     n++;
   }
@@ -323,13 +337,14 @@ ImportResult resolveImport(ImportPlan plan) {
   for (final i in plan.items) {
     if (i.action == ImportAction.skip) continue;
     // add and replace keep the name (replace writes over mine).
-    (i.picture ? pictureNames : scriptNames)[i.name] =
-        i.action == ImportAction.rename ? rename(i.name, i.picture) : i.name;
+    (i.picture ? pictureNames : scriptNames)[i.name] = i.action == ImportAction.rename
+        ? rename(i.name, i.picture)
+        : i.name;
   }
   Map<String, String> renamed(Map<String, String> m) => {
-        for (final e in m.entries)
-          if (e.key != e.value) e.key: e.value,
-      };
+    for (final e in m.entries)
+      if (e.key != e.value) e.key: e.value,
+  };
 
   bool usesRenamed(String text) {
     final scripts = renamed(scriptNames).keys;
@@ -356,8 +371,7 @@ ImportResult resolveImport(ImportPlan plan) {
   for (final e in scriptNames.entries) {
     var text = plan.archive.scripts[e.key]!;
     renamedScripts.forEach((old, name) => text = renameScriptRefs(text, old, name));
-    renamedPictures.forEach(
-        (old, name) => text = renamePictureRefs(text, findPictureRefs(text, old), name));
+    renamedPictures.forEach((old, name) => text = renamePictureRefs(text, findPictureRefs(text, old), name));
     scripts[e.value] = text;
   }
   return ImportResult(

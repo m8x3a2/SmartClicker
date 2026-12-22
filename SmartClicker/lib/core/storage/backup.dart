@@ -2,6 +2,8 @@
 // the program to "just installed". Only the program's own entries
 // (dataEntries) are touched; logs, reports and OCR models are not backed up.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -36,7 +38,7 @@ class BackupInfo {
   final int scripts, pictures, notes, files;
   const BackupInfo(this.created, this.scripts, this.pictures, this.notes, this.files);
 
-  String describe() => 'скриптов: $scripts, картинок: $pictures, заметок: $notes';
+  String describe() => tr('backup.scriptsPicturesNotes', {'arg0': scripts, 'arg1': pictures, 'arg2': notes});
 }
 
 BackupInfo _count(Iterable<String> paths, DateTime? created) {
@@ -70,10 +72,9 @@ BackupInfo countData(String dir) {
 /// text) replaces the scripts on disk: unsaved edits are included.
 Uint8List makeBackup(String dir, {Map<String, String>? scripts, DateTime? now}) {
   final files = <String, List<int>>{
-    backupManifestName: utf8.encode(jsonEncode({
-      'format': 1,
-      'created': (now ?? DateTime.now()).toIso8601String(),
-    })),
+    backupManifestName: utf8.encode(
+      jsonEncode({'format': 1, 'created': (now ?? DateTime.now()).toIso8601String()}),
+    ),
   };
   for (final e in backupEntries) {
     if (e == 'scripts' && scripts != null) {
@@ -97,7 +98,7 @@ Uint8List makeBackup(String dir, {Map<String, String>? scripts, DateTime? now}) 
   final files = zipDecode(bytes);
   final manifest = files[backupManifestName];
   if (manifest == null) {
-    throw const FormatException('Это не резервная копия SmartClicker (нет описания внутри)');
+    throw FormatException(tr('backup.invalidSmartclickerBackupManifestMissing'));
   }
   DateTime? created;
   try {
@@ -112,7 +113,8 @@ bool _allowed(String path) {
   final p = path.replaceAll(r'\', '/');
   if (p.startsWith('/') || p.contains(':') || p.split('/').contains('..')) return false;
   final top = p.split('/').first;
-  return backupEntries.contains(top) && (p.contains('/') || !const {'scripts', 'files', 'notes'}.contains(top));
+  return backupEntries.contains(top) &&
+      (p.contains('/') || !const {'scripts', 'files', 'notes'}.contains(top));
 }
 
 /// Deletes the program's entries ([entries], by default [resetEntries]) in

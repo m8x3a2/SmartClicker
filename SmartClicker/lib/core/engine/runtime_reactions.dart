@@ -33,17 +33,23 @@ class _Reaction {
   final num percent;
   final String mode;
 
-  _Reaction(this.id, this.kind, this.what, this.fn, this.line,
-      {this.keys = const [],
-      this.periodMs = 0,
-      this.dueMs = 0,
-      this.imageArgs = const [],
-      this.imageNamed = const {},
-      this.rule,
-      this.tolerance = 20,
-      this.percent = 2,
-      this.mode = 'median',
-      this.pauseMs = 0});
+  _Reaction(
+    this.id,
+    this.kind,
+    this.what,
+    this.fn,
+    this.line, {
+    this.keys = const [],
+    this.periodMs = 0,
+    this.dueMs = 0,
+    this.imageArgs = const [],
+    this.imageNamed = const {},
+    this.rule,
+    this.tolerance = 20,
+    this.percent = 2,
+    this.mode = 'median',
+    this.pauseMs = 0,
+  });
 }
 
 extension ScriptRuntimeReactions on ScriptRuntime {
@@ -62,10 +68,17 @@ extension ScriptRuntimeReactions on ScriptRuntime {
     // every(5m, () => {…}) — every so often (first time after the period).
     _def('every', (c) {
       final ms = _n(c, c.arg(0, 'ms'), 'every').round();
-      if (ms < 100) c.fail('every: слишком часто — не меньше 100 мс');
+      if (ms < 100) c.fail(tr('runtime_reactions.everyMinimumIntervalIsMs'));
       final fn = _reactionFn(c, 'every');
-      final r = _Reaction(++_reactionIds, 'every', _msText(ms), fn, c.line,
-          periodMs: ms, dueMs: _total.elapsedMilliseconds + ms);
+      final r = _Reaction(
+        ++_reactionIds,
+        'every',
+        _msText(ms),
+        fn,
+        c.line,
+        periodMs: ms,
+        dueMs: _total.elapsedMilliseconds + ms,
+      );
       _reactions.add(r);
       return r.id;
     });
@@ -79,16 +92,25 @@ extension ScriptRuntimeReactions on ScriptRuntime {
       final area = c.opt('area');
       final args = <Object?>[name];
       if (area is List) {
-        if (area.length != 4) c.fail('on_image: area — четыре числа [x, y, w, h]');
+        if (area.length != 4) c.fail(tr('runtime_reactions.onImageAreaMustBe'));
         args.addAll(area);
       }
       final named = {
         for (final e in c.named.entries)
-          if (!const {'area', 'interval'}.contains(e.key)) e.key: e.value
+          if (!const {'area', 'interval'}.contains(e.key)) e.key: e.value,
       };
       final every = _nOr(c, c.opt('interval'), 1000, 'interval').round().clamp(100, 3600000);
-      final r = _Reaction(++_reactionIds, 'image', '$name', fn, c.line,
-          periodMs: every, dueMs: 0, imageArgs: args, imageNamed: named);
+      final r = _Reaction(
+        ++_reactionIds,
+        'image',
+        '$name',
+        fn,
+        c.line,
+        periodMs: every,
+        dueMs: 0,
+        imageArgs: args,
+        imageNamed: named,
+      );
       _reactions.add(r);
       return r.id;
     });
@@ -99,29 +121,34 @@ extension ScriptRuntimeReactions on ScriptRuntime {
       final at = c.args.indexWhere((a) => a is UserFn);
       final f = at >= 0 ? c.args[at] : c.opt('do');
       if (f is! UserFn) {
-        c.fail('watch: нужна функция — watch(x, y, w, h, () => { … }, when: "изменилась")');
+        c.fail(tr('runtime_reactions.watchExpectedACallbackFunction'));
       }
       final area = at >= 0 ? c.args.sublist(0, at) : c.args;
       if (area.isNotEmpty && area.length != 4) {
-        c.fail('watch: область задаётся четырьмя числами — x, y, ширина, высота (без области — весь экран)');
+        c.fail(tr('runtime_reactions.watchSpecifyXYWidth'));
       }
       _region(CallCtx(area, const {}, c.line), 0, 'watch'); // checked now, not in the middle of the run
       final whenText = c.opt('when');
       final rule = parseWatchRule(whenText == null ? '' : _s(c, whenText, 'when'));
       if (rule == null) {
-        c.fail('watch: when — "изменилась", "#FF0000" (стала цветом), "светлее 120", "темнее 80" '
-            'или "не меняется 10s"');
+        c.fail(tr('runtime_reactions.watchExpectedChangedFfBrighter'));
       }
       final every = _nOr(c, c.opt('every'), 1000, 'every').round().clamp(100, 86400000);
-      final r = _Reaction(++_reactionIds, 'watch', '$rule', f, c.line,
-          periodMs: every,
-          dueMs: 0,
-          imageArgs: area,
-          rule: rule,
-          tolerance: _nOr(c, c.opt('tolerance'), 20, 'tolerance').round(),
-          percent: _nOr(c, c.opt('percent'), 2, 'percent'),
-          mode: _colorMode(c, 'median', 'watch'),
-          pauseMs: math.max(0, _nOr(c, c.opt('pause'), 0, 'pause').round()));
+      final r = _Reaction(
+        ++_reactionIds,
+        'watch',
+        '$rule',
+        f,
+        c.line,
+        periodMs: every,
+        dueMs: 0,
+        imageArgs: area,
+        rule: rule,
+        tolerance: _nOr(c, c.opt('tolerance'), 20, 'tolerance').round(),
+        percent: _nOr(c, c.opt('percent'), 2, 'percent'),
+        mode: _colorMode(c, 'median', 'watch'),
+        pauseMs: math.max(0, _nOr(c, c.opt('pause'), 0, 'pause').round()),
+      );
       _reactions.add(r);
       return r.id;
     });
@@ -141,15 +168,15 @@ extension ScriptRuntimeReactions on ScriptRuntime {
   Object? _reactionFn(CallCtx c, String fn) {
     final f = c.arg(1, 'do');
     if (f is! UserFn) {
-      c.fail('$fn: вторым аргументом нужна функция: $fn(…, () => { … })');
+      c.fail(tr('runtime_reactions.expectedAFunctionAsThe', {'arg0': fn, 'arg1': fn}));
     }
     return f;
   }
 
   static String _msText(int ms) {
-    if (ms % 60000 == 0) return '${ms ~/ 60000} мин';
-    if (ms % 1000 == 0) return '${ms ~/ 1000} с';
-    return '$ms мс';
+    if (ms % 60000 == 0) return tr('safety.min', {'arg0': ms ~/ 60000});
+    if (ms % 1000 == 0) return tr('app_controller.s', {'arg0': ms ~/ 1000});
+    return tr('app_controller.ms', {'arg0': ms});
   }
 
   /// Runs what is due. Called between statements and during waits.
@@ -186,8 +213,17 @@ extension ScriptRuntimeReactions on ScriptRuntime {
             // a window of another size: start watching it anew
             if (r.watch.ref != null && r.watch.ref!.length != shot.length) r.watch.ref = null;
             if (r.watch.prev != null && r.watch.prev!.length != shot.length) r.watch.prev = null;
-            fire = watchStep(r.rule!, r.watch, shot, a.w, a.h, now,
-                tolerance: r.tolerance, percent: r.percent, mode: r.mode);
+            fire = watchStep(
+              r.rule!,
+              r.watch,
+              shot,
+              a.w,
+              a.h,
+              now,
+              tolerance: r.tolerance,
+              percent: r.percent,
+              mode: r.mode,
+            );
             final color = r.watch.lastColor;
             arg = <String, Object?>{
               'color': ScriptRuntime.hex(color),
@@ -198,12 +234,12 @@ extension ScriptRuntimeReactions on ScriptRuntime {
       }
       if (!fire) continue;
       final word = switch (r.kind) {
-        'key' => 'клавиша',
-        'every' => 'каждые',
-        'watch' => 'область',
-        _ => 'картинка',
+        'key' => tr('runtime_reactions.key'),
+        'every' => tr('runtime_reactions.every'),
+        'watch' => tr('block_render.region'),
+        _ => tr('share_dialogs.picture'),
       };
-      log('⚡ Реакция ($word ${r.what})');
+      log(tr('runtime_reactions.reaction', {'arg0': word, 'arg1': r.what}));
       _inReaction = true;
       final line = _line;
       try {

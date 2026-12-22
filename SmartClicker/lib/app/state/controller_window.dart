@@ -36,8 +36,7 @@ extension AppControllerWindow on AppController {
         if (backend.restartElevated()) {
           quit();
         } else {
-          notify('Не перезапущено', 'Windows не дал прав администратора (запрос отменён)',
-              level: 'warn');
+          notify(tr('window.restartFailed'), tr('window.administratorRequestCanceled'), level: 'warn');
         }
       case 'ocr':
         openPage('vision');
@@ -54,10 +53,10 @@ extension AppControllerWindow on AppController {
   String _trayTip() {
     final name = _runScript ?? '';
     return switch (state) {
-      RunState.running => 'SmartClicker — работает «$name»',
-      RunState.paused => 'SmartClicker — пауза «$name»',
-      RunState.recording || RunState.recCountdown => 'SmartClicker — запись',
-      RunState.countdown => 'SmartClicker — сейчас запустится',
+      RunState.running => tr('window.smartclickerRunning', {'arg0': name}),
+      RunState.paused => tr('window.smartclickerPaused', {'arg0': name}),
+      RunState.recording || RunState.recCountdown => tr('window.smartclickerRecording'),
+      RunState.countdown => tr('window.smartclickerStartingSoon'),
       _ => 'SmartClicker',
     };
   }
@@ -82,7 +81,9 @@ extension AppControllerWindow on AppController {
     }
     // The red dot goes once the user has looked at the window.
     if (trayError && !hiddenToTray && _ownWindowActive()) trayError = false;
-    final tip = trayError && state == RunState.idle ? '${_trayTip()} — ошибка в «${_runScript ?? ''}»' : _trayTip();
+    final tip = trayError && state == RunState.idle
+        ? tr('window.errorIn', {'arg0': _trayTip(), 'arg1': _runScript ?? ''})
+        : _trayTip();
     final mark = AppControllerWindow.trayMarkFor(state, error: trayError);
     if (_trayShown && tip == _trayTipShown && mark == _trayMarkShown) return;
     _trayShown = backend.showTray(tip, _onTrayEvent, mark: mark);
@@ -103,8 +104,7 @@ extension AppControllerWindow on AppController {
     backend.hideMainWindow();
     if (!_trayHintShown) {
       _trayHintShown = true;
-      backend.trayBalloon('SmartClicker в трее',
-          'Горячие клавиши работают. Открыть — щелчок по значку, меню — правой кнопкой');
+      backend.trayBalloon(tr('window.smartclickerInSystemTray'), tr('window.shortcutsRemainActiveClickTo'));
     }
     _changed();
   }
@@ -157,11 +157,13 @@ extension AppControllerWindow on AppController {
     if (on) {
       final views = WidgetsBinding.instance.platformDispatcher.views;
       final scale = views.isEmpty ? 1.0 : views.first.devicePixelRatio;
-      if (!backend.enterPanel(settings.miniX, settings.miniY,
-          (AppController.miniWidth * scale).round(), (AppController.miniHeight * scale).round())) {
-        notify('Мини-панель недоступна',
-            'На этой системе окно нельзя свернуть в панель',
-            level: 'warn');
+      if (!backend.enterPanel(
+        settings.miniX,
+        settings.miniY,
+        (AppController.miniWidth * scale).round(),
+        (AppController.miniHeight * scale).round(),
+      )) {
+        notify(tr('window.miniPanelUnavailable'), tr('window.cannotUseTheMiniPanel'), level: 'warn');
         return;
       }
       // The hidden editor must not keep receiving keystrokes.

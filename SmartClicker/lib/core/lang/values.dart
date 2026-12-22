@@ -1,5 +1,7 @@
 // Values and signals of the language: percent, range, errors, break/return.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:async';
 
 /// A percentage literal such as `50%` (screen/window-relative coordinate).
@@ -31,7 +33,7 @@ class ScriptError implements Exception {
   ScriptError(this.message, this.line, [this.script]);
   @override
   String toString() =>
-      '${script != null ? '[$script] ' : ''}Строка $line: $message';
+      tr('values.line', {'arg0': script != null ? '[$script] ' : '', 'arg1': line, 'arg2': message});
 }
 
 class BreakSignal implements Exception {
@@ -77,7 +79,7 @@ class ScopeExit {
   final FutureOr<void> Function() restore;
   const ScopeExit(this.restore);
   @override
-  String toString() => '<блок>';
+  String toString() => tr('values.block');
 }
 
 class CallCtx {
@@ -93,8 +95,7 @@ class CallCtx {
     return null;
   }
 
-  Object? opt(String name, [Object? def]) =>
-      named.containsKey(name) ? named[name] : def;
+  Object? opt(String name, [Object? def]) => named.containsKey(name) ? named[name] : def;
 
   Never fail(String message) => throw ScriptError(message, line);
 }
@@ -106,7 +107,7 @@ class Builtin {
   final BuiltinFn fn;
   const Builtin(this.name, this.fn);
   @override
-  String toString() => '<функция $name>';
+  String toString() => tr('interpreter.function', {'arg0': name});
 }
 
 String fmtNum(num n) {

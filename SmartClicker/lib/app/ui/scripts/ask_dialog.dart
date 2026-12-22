@@ -1,6 +1,8 @@
 // Window with the questions of a script (ask) shown when "Run" is pressed:
 // a field per question, the last answers already filled in.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/lang/ask_scan.dart';
@@ -16,12 +18,16 @@ num? parseAnswerNumber(String text) {
 
 /// Shows the questions; gives the answers or null if the run was cancelled.
 /// With [saveOnly] the window only saves the answers (no run).
-Future<Map<String, Object?>?> showAskDialog(BuildContext context, String script,
-        List<AskSpec> asks, Map<String, Object?> initial, {bool saveOnly = false}) =>
-    showDialog<Map<String, Object?>>(
-      context: context,
-      builder: (_) => _AskDialog(script, asks, initial, saveOnly),
-    );
+Future<Map<String, Object?>?> showAskDialog(
+  BuildContext context,
+  String script,
+  List<AskSpec> asks,
+  Map<String, Object?> initial, {
+  bool saveOnly = false,
+}) => showDialog<Map<String, Object?>>(
+  context: context,
+  builder: (_) => _AskDialog(script, asks, initial, saveOnly),
+);
 
 class _AskDialog extends StatefulWidget {
   final String script;
@@ -44,12 +50,14 @@ class _AskDialogState extends State<_AskDialog> {
 
   /// A number is selected whole: typing replaces it.
   static TextEditingController _controller(String text, {required bool selectAll}) =>
-      TextEditingController.fromValue(TextEditingValue(
-        text: text,
-        selection: selectAll
-            ? TextSelection(baseOffset: 0, extentOffset: text.length)
-            : TextSelection.collapsed(offset: text.length),
-      ));
+      TextEditingController.fromValue(
+        TextEditingValue(
+          text: text,
+          selection: selectAll
+              ? TextSelection(baseOffset: 0, extentOffset: text.length)
+              : TextSelection.collapsed(offset: text.length),
+        ),
+      );
   final Map<String, String> _errors = {};
 
   static String _show(Object? v) => v is num ? fmtNum(v) : '${v ?? ''}';
@@ -70,7 +78,7 @@ class _AskDialogState extends State<_AskDialog> {
         case AskKind.number:
           final n = parseAnswerNumber(_text[a.prompt]!.text);
           if (n == null) {
-            _errors[a.prompt] = 'Нужно число';
+            _errors[a.prompt] = tr('ask_dialog.enterANumber');
           } else {
             out[a.prompt] = n;
           }
@@ -98,7 +106,9 @@ class _AskDialogState extends State<_AskDialog> {
           decoration: InputDecoration(
             labelText: a.prompt,
             errorText: _errors[a.prompt],
-            helperText: 'по умолчанию: ${_show(a.def).isEmpty ? '(пусто)' : _show(a.def)}',
+            helperText: tr('ask_dialog.default', {
+              'arg0': _show(a.def).isEmpty ? tr('ask_dialog.empty') : _show(a.def),
+            }),
             border: const OutlineInputBorder(),
             isDense: true,
           ),
@@ -121,11 +131,7 @@ class _AskDialogState extends State<_AskDialog> {
         return DropdownButtonFormField<int>(
           initialValue: a.options.indexOf(_values[a.prompt]).clamp(0, a.options.length - 1),
           autofocus: first,
-          decoration: InputDecoration(
-            labelText: a.prompt,
-            border: const OutlineInputBorder(),
-            isDense: true,
-          ),
+          decoration: InputDecoration(labelText: a.prompt, border: const OutlineInputBorder(), isDense: true),
           items: [
             for (var i = 0; i < a.options.length; i++)
               DropdownMenuItem(value: i, child: Text(_show(a.options[i]))),
@@ -139,7 +145,11 @@ class _AskDialogState extends State<_AskDialog> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return AlertDialog(
-      title: Text(widget.saveOnly ? 'Ответы для «${widget.script}»' : 'Запуск «${widget.script}»'),
+      title: Text(
+        widget.saveOnly
+            ? tr('ask_dialog.answersFor', {'arg0': widget.script})
+            : tr('ask_dialog.run', {'arg0': widget.script}),
+      ),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -148,11 +158,11 @@ class _AskDialogState extends State<_AskDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                  widget.saveOnly
-                      ? 'Эти ответы получит скрипт при запуске клавишей, по расписанию, '
-                          'автозапуском и с мини-панели.'
-                      : 'Скрипт спрашивает перед работой. Ответы запомнятся до следующего запуска.',
-                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                widget.saveOnly
+                    ? tr('ask_dialog.theseAnswersAreUsedFor')
+                    : tr('ask_dialog.answerBeforeRunningYourAnswers'),
+                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              ),
               const SizedBox(height: 16),
               for (var i = 0; i < widget.asks.length; i++) ...[
                 if (i > 0) const SizedBox(height: 14),
@@ -163,14 +173,11 @@ class _AskDialogState extends State<_AskDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Отмена'),
-        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('autorun_screen.cancel'))),
         FilledButton.icon(
           onPressed: _submit,
           icon: Icon(widget.saveOnly ? Icons.save_outlined : Icons.play_arrow),
-          label: Text(widget.saveOnly ? 'Сохранить' : 'Запустить'),
+          label: Text(widget.saveOnly ? tr('autorun_screen.save') : tr('file_ask_banner.run')),
         ),
       ],
     );

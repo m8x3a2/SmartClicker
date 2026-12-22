@@ -3,18 +3,18 @@ part of 'app_controller.dart';
 
 extension AppControllerRecord on AppController {
   List<String> get _allHotkeys => [
-        settings.stopKey,
-        settings.stopKey2,
-        settings.pauseKey,
-        settings.recordKey,
-        settings.pickKey,
-        settings.ghostKey,
-        settings.markKey,
-        settings.runKey,
-        settings.miniKey,
-        settings.clipKey,
-        ...settings.scriptKeys.values,
-      ];
+    settings.stopKey,
+    settings.stopKey2,
+    settings.pauseKey,
+    settings.recordKey,
+    settings.pickKey,
+    settings.ghostKey,
+    settings.markKey,
+    settings.runKey,
+    settings.miniKey,
+    settings.clipKey,
+    ...settings.scriptKeys.values,
+  ];
 
   /// True when [combo] is already used by another action or script.
   /// [currentValue] is what the edited setting holds now (not a conflict).
@@ -35,15 +35,9 @@ extension AppControllerRecord on AppController {
     saveSettings();
   }
 
-  Recorder _newRecorder() => Recorder(
-        backend,
-        _ownWindowActive,
-        [
-          for (final k in AppControllerHotkeys.recordingHotkeys(settings))
-            AppController.comboVks(k)
-        ],
-        overOwnWindow: (x, y) => backend.pidAt(x, y) == pid,
-      );
+  Recorder _newRecorder() => Recorder(backend, _ownWindowActive, [
+    for (final k in AppControllerHotkeys.recordingHotkeys(settings)) AppController.comboVks(k),
+  ], overOwnWindow: (x, y) => backend.pidAt(x, y) == pid);
 
   bool _ownWindowActive() => backend.activeWindow()?.pid == pid;
 
@@ -60,9 +54,14 @@ extension AppControllerRecord on AppController {
     if (busy || current == null) return;
     state = RunState.recCountdown;
     final taken = AppControllerHotkeys.recordingHotkeys(settings).map((k) => k.toUpperCase());
-    notify('Запись', '${taken.join(', ')} работают в SmartClicker и в запись не попадут. '
-        'Остальные клавиши, в том числе Esc и ${settings.pauseKey.toUpperCase()}, записываются. '
-        '${settings.ghostKey.toUpperCase()} — призрак: клики записываются, но не нажимаются');
+    notify(
+      tr('record.recording'),
+      tr('record.controlSmartclickerAndAreExcluded', {
+        'arg0': taken.join(', '),
+        'arg1': settings.pauseKey.toUpperCase(),
+        'arg2': settings.ghostKey.toUpperCase(),
+      }),
+    );
     for (countdown = settings.recordDelaySec; countdown > 0; countdown--) {
       _changed();
       await Future<void>.delayed(const Duration(seconds: 1));
@@ -82,7 +81,7 @@ extension AppControllerRecord on AppController {
     if (on == ghost) return;
     if (on && state != RunState.recording) return;
     if (on && !backend.setGhost(true)) {
-      notify('Призрак недоступен', 'Не удалось перехватить мышь и клавиатуру', level: 'warn');
+      notify(tr('record.ghostModeUnavailable'), tr('record.unableToInterceptMouseAnd'), level: 'warn');
       return;
     }
     if (!on) backend.setGhost(false);
@@ -94,13 +93,13 @@ extension AppControllerRecord on AppController {
     if (on) {
       backend.showFrame(3, 3, s.w - 6, s.h - 6); // drawn outside: along the edges
       notify(
-          '👻 Призрак включён',
-          'Клики и клавиши записываются, но НЕ доходят до программ. '
-              'Выключить — ${settings.ghostKey.toUpperCase()}, колесо мыши не перехватывается',
-          level: 'warn');
+        tr('record.ghostModeOn'),
+        tr('record.clicksAndKeysAreRecorded', {'arg0': settings.ghostKey.toUpperCase()}),
+        level: 'warn',
+      );
     } else {
       backend.hideFrame();
-      notify('Призрак выключен', 'Клики и клавиши снова доходят до программ', level: 'ok');
+      notify(tr('record.ghostModeOff'), tr('record.clicksAndKeysReachPrograms'), level: 'ok');
     }
     _changed();
   }
@@ -121,9 +120,8 @@ extension AppControllerRecord on AppController {
     } catch (_) {}
     final s = backend.screenSize();
     backend.showFrame(3, 3, s.w - 6, s.h - 6);
-    _log('system', '👻 Призрак на одно действие: следующий клик или клавиша скрипта не нажмётся');
-    notify('👻 Призрак на одно действие', 'Следующий клик или клавиша скрипта только покажется, дальше — по-настоящему',
-        level: 'warn');
+    _log('system', tr('record.ghostModeForTheNext'));
+    notify(tr('record.ghostModeForOneAction'), tr('record.onlyTheNextClickOr'), level: 'warn');
     _changed();
   }
 
@@ -132,7 +130,7 @@ extension AppControllerRecord on AppController {
     if (!runGhostOnce) return;
     runGhostOnce = false;
     if (!runGhost) backend.hideFrame();
-    notify('Призрак выключен', 'Одно действие пропущено, дальше клики настоящие', level: 'ok');
+    notify(tr('record.ghostModeOff'), tr('record.skippedOneActionInputIs'), level: 'ok');
     _changed();
   }
 
@@ -148,16 +146,16 @@ extension AppControllerRecord on AppController {
     if (on) {
       final s = backend.screenSize();
       backend.showFrame(3, 3, s.w - 6, s.h - 6); // drawn outside: along the edges
-      _log('system', '👻 Призрак включён: клики и клавиши скрипта не нажимаются');
+      _log('system', tr('record.ghostModeOnClicksAnd'));
       notify(
-          '👻 Призрак включён',
-          'Скрипт работает дальше, но его клики и клавиши НЕ доходят до программ — '
-              'только показываются. Выключить — ${settings.ghostKey.toUpperCase()}',
-          level: 'warn');
+        tr('record.ghostModeOn'),
+        tr('record.theScriptContinuesWithoutSending', {'arg0': settings.ghostKey.toUpperCase()}),
+        level: 'warn',
+      );
     } else {
       backend.hideFrame();
-      if (isRunning) _log('system', '👻 Призрак выключен: клики снова настоящие');
-      notify('Призрак выключен', 'Клики и клавиши скрипта снова доходят до программ', level: 'ok');
+      if (isRunning) _log('system', tr('record.ghostModeOffInputIs'));
+      notify(tr('record.ghostModeOff'), tr('record.theScriptSendsClicksAnd'), level: 'ok');
     }
     _changed();
   }
@@ -165,29 +163,32 @@ extension AppControllerRecord on AppController {
   void stopRecording() {
     if (state != RunState.recording) return;
     setGhost(false);
-    final code = _recorder.stop(RecordOptions(
-      percent: settings.recPercent,
-      smart: settings.recSmart,
-      text: settings.recText,
-      mode: recordModeOf(settings.recMode),
-      dwellMs: settings.recDwellMs.clamp(100, 60000),
-      window: settings.recWindow,
-      requireWindow: settings.recRequireWindow,
-      systemKeys: settings.recSystemKeys,
-    ));
+    final code = _recorder.stop(
+      RecordOptions(
+        percent: settings.recPercent,
+        smart: settings.recSmart,
+        text: settings.recText,
+        mode: recordModeOf(settings.recMode),
+        dwellMs: settings.recDwellMs.clamp(100, 60000),
+        window: settings.recWindow,
+        requireWindow: settings.recRequireWindow,
+        systemKeys: settings.recSystemKeys,
+      ),
+    );
     state = RunState.idle;
     if (code.trim().isEmpty) {
-      notify('Запись пуста', 'Не записано ни одного действия', level: 'warn');
+      notify(tr('record.emptyRecording'), tr('record.noActionsRecorded'), level: 'warn');
     } else {
       final lines = '\n'.allMatches(code).length;
       // Recorded coordinates are screen-relative, so the block must not
       // inherit a window binding set earlier in the script.
       insertAtCursor(
-          '// --- запись ${DateTime.now().toString().substring(0, 19)} ---\n'
-          'use_screen()            // координаты записи — от всего экрана\n'
-          'require_window(null)    // запись не привязана к одному окну\n'
-          '$code');
-      notify('Запись добавлена', 'В скрипт вставлено строк: $lines', level: 'ok');
+        builtinTr('record.recordingUseScreenScreenCoordinates', {
+          'arg0': DateTime.now().toString().substring(0, 19),
+          'arg1': code,
+        }),
+      );
+      notify(tr('record.recordingAdded'), tr('record.linesInserted', {'arg0': lines}), level: 'ok');
     }
     _changed();
   }

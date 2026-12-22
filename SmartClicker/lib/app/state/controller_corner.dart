@@ -10,10 +10,10 @@ extension AppControllerCorner on AppController {
   static String? cornerOf(Pt p, ({int w, int h}) screen, {int margin = 2}) {
     final left = p.x <= margin, top = p.y <= margin;
     final right = p.x >= screen.w - 1 - margin, bottom = p.y >= screen.h - 1 - margin;
-    if (top && left) return 'левый верхний';
-    if (top && right) return 'правый верхний';
-    if (bottom && left) return 'левый нижний';
-    if (bottom && right) return 'правый нижний';
+    if (top && left) return tr('corner.topLeft');
+    if (top && right) return tr('corner.topRight');
+    if (bottom && left) return tr('corner.bottomLeft');
+    if (bottom && right) return tr('corner.bottomRight');
     return null;
   }
 
@@ -29,16 +29,14 @@ extension AppControllerCorner on AppController {
   void startCornerTest() {
     _cornerTestUntil = _tick + 400;
     _cornerTicks = 0;
-    notify('Проверка: мышь в угол',
-        'В течение 10 секунд уведите мышь в любой угол экрана и задержите там на полсекунды');
+    notify(tr('corner.testCornerStop'), tr('corner.moveTheMouseToAny'));
   }
 
   void _checkCornerStop() {
     final testing = _cornerTestUntil > _tick;
     if (_cornerTestUntil != 0 && !testing) {
       _cornerTestUntil = 0;
-      notify('Угол не замечен', 'За 10 секунд мышь не задержалась в углу экрана. Попробуйте ещё раз',
-          level: 'warn');
+      notify(tr('corner.noCornerDetected'), tr('corner.theMouseDidNotStay'), level: 'warn');
     }
     // Only a running script stops: during the recording the mouse may
     // well go into a corner (the Start button).
@@ -60,12 +58,19 @@ extension AppControllerCorner on AppController {
     if (++_cornerTicks != holdTicks) return; // fires once per visit
     if (testing) {
       _cornerTestUntil = 0;
-      notify('Мышь в угол — работает',
-          'Замечен $corner угол. ${settings.cornerStop ? 'Работающий скрипт здесь остановится' : 'Включите настройку, чтобы скрипты останавливались'}',
-          level: 'ok');
+      notify(
+        tr('corner.cornerStopWorks'),
+        tr('corner.detectedCorner', {
+          'arg0': corner,
+          'arg1': settings.cornerStop
+              ? tr('corner.aRunningScriptWouldStop')
+              : tr('corner.enableCornerStopToStop'),
+        }),
+        level: 'ok',
+      );
       return;
     }
-    _log('system', '⏹ Стоп: мышь в углу экрана ($corner)');
+    _log('system', tr('corner.mouseInCorner', {'arg0': corner}));
     stop(hotkey: true);
   }
 }

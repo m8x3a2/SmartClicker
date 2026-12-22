@@ -38,19 +38,31 @@ class BatchResult {
   bool get fine => expected != null ? expected == status : status == 'ok' || status == 'limit';
 
   String get statusLabel => switch (status) {
-    'ok' => 'завершён',
-    'limit' => 'остановлен по лимиту',
-    'error' => 'ошибка',
-    'stopped' => 'остановлен',
-    _ => 'не отвечал',
+    'ok' => tr('app_controller.completed'),
+    'limit' => tr('app_controller.limitReached'),
+    'error' => tr('script_check.error'),
+    'stopped' => tr('app_controller.stopped'),
+    _ => tr('batch.unresponsive'),
   };
 
-  String describe() =>
-      '${fine ? '✔' : '✖'} $script — $statusLabel за ${(ms / 1000).toStringAsFixed(1)} с'
-      '${actions > 0 ? ', действий: $actions' : ''}${warnings > 0 ? ', предупреждений: $warnings' : ''}'
-      '${error != null ? '\n    ошибка${line > 0 ? ' (строка $line)' : ''}: $error' : ''}'
-      '${expected != null && !fine ? '\n    ожидалось: ${BatchResult(script, expected!, 0).statusLabel}' : ''}'
-      '${lastLog.isNotEmpty ? '\n    последнее в логе: $lastLog' : ''}';
+  String describe() => tr('batch.inS', {
+    'arg0': fine ? '✔' : '✖',
+    'arg1': script,
+    'arg2': statusLabel,
+    'arg3': (ms / 1000).toStringAsFixed(1),
+    'arg4': actions > 0 ? tr('batch.actions', {'arg0': actions}) : '',
+    'arg5': warnings > 0 ? tr('batch.warnings', {'arg0': warnings}) : '',
+    'arg6': error != null
+        ? tr('batch.error', {
+            'arg0': line > 0 ? tr('batch.line', {'arg0': line}) : '',
+            'arg1': error,
+          })
+        : '',
+    'arg7': expected != null && !fine
+        ? tr('batch.expected', {'arg0': BatchResult(script, expected!, 0).statusLabel})
+        : '',
+    'arg8': lastLog.isNotEmpty ? tr('batch.lastLogEntry', {'arg0': lastLog}) : '',
+  });
 }
 
 /// The summary of a dry run of a folder.
@@ -60,10 +72,13 @@ class BatchSummary {
   final bool cancelled;
   const BatchSummary(this.folder, this.results, {this.cancelled = false});
 
-  String asText() =>
-      'Прогон папки «$folder» без кликов${cancelled ? ' (прерван)' : ''}\n\n'
-      '${results.map((r) => r.describe()).join('\n')}\n\n'
-      'Хорошо: ${results.where((r) => r.fine).length} из ${results.length}';
+  String asText() => tr('batch.dryRunOfPassedOf', {
+    'arg0': folder,
+    'arg1': cancelled ? tr('batch.interrupted') : '',
+    'arg2': results.map((r) => r.describe()).join('\n'),
+    'arg3': results.where((r) => r.fine).length,
+    'arg4': results.length,
+  });
 }
 
 extension AppControllerBatch on AppController {
@@ -84,8 +99,12 @@ extension AppControllerBatch on AppController {
     state = RunState.running;
     _log(
       'system',
-      '▶ Прогон папки «$folder» без кликов: скриптов ${names.length}, до $batchLimitSec с на каждый. '
-          'Стоп — ${settings.stopKeysLabel}',
+      tr('batch.dryRunOfScriptsUp', {
+        'arg0': folder,
+        'arg1': names.length,
+        'arg2': batchLimitSec,
+        'arg3': settings.stopKeysLabel,
+      }),
     );
     _changed();
     final all = _allScriptTexts();
@@ -103,7 +122,7 @@ extension AppControllerBatch on AppController {
     backend.releaseAll();
     _log(
       'system',
-      '■ Прогон окончен: хорошо ${results.where((r) => r.fine).length} из ${results.length}',
+      tr('batch.finishedOfPassed', {'arg0': results.where((r) => r.fine).length, 'arg1': results.length}),
     );
     batchSummary.value = BatchSummary(folder, results, cancelled: _batchCancelled);
     _changed();
@@ -114,8 +133,8 @@ extension AppControllerBatch on AppController {
     var actions = 0, warnings = 0;
     var last = '';
     final sw = Stopwatch()..start();
-    final expected = name.startsWith('$checksFolder/')
-        ? checkExpectations[ScriptStore.baseOf(name)]
+    final expected = isChecksFolder(name.split('/').first)
+        ? expectedCheckResult(ScriptStore.baseOf(name))
         : null;
     final runner = ScriptRunner((e) {
       switch (e['t']) {
@@ -161,7 +180,7 @@ extension AppControllerBatch on AppController {
 
   void _cancelBatch() {
     _batchCancelled = true;
-    _log('system', '⏹ Прогон прерван');
+    _log('system', tr('batch.runInterrupted'));
     _batch?.stop(grace: const Duration(milliseconds: 150));
   }
 }

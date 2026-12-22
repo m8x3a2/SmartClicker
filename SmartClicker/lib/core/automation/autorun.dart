@@ -1,6 +1,7 @@
 // Rules "start a script when a program opens / its window becomes active"
 // and their checking (pure logic, no timers).
 
+import '../../app/l10n/l10n.dart';
 import '../../platform/backend.dart';
 
 /// "Profile": a script tied to a program. It starts by itself when the
@@ -48,23 +49,21 @@ class AutoRule {
   }
 
   Map<String, Object?> toJson() => {
-        'script': script,
-        'target': target,
-        'trigger': trigger,
-        'leave': leave,
-        'enabled': enabled,
-        'lastRun': lastRun?.toIso8601String(),
-      };
+    'script': script,
+    'target': target,
+    'trigger': trigger,
+    'leave': leave,
+    'enabled': enabled,
+    'lastRun': lastRun?.toIso8601String(),
+  };
 
   String describe() {
     final when = trigger == 'focus'
-        ? 'когда окно «$target» становится активным'
-        : 'когда запускается «$target»';
+        ? tr('autorun.whenGainsFocus', {'arg0': target})
+        : tr('autorun.whenStarts', {'arg0': target});
     final away = switch (leave) {
-      'stop' => trigger == 'focus'
-          ? '; остановить, когда окно не активно'
-          : '; остановить, когда программа закрыта',
-      'pause' => '; пауза, пока окно не активно',
+      'stop' => trigger == 'focus' ? tr('autorun.stopOnFocusLoss') : tr('autorun.stopWhenTheProgramCloses'),
+      'pause' => tr('autorun.pauseWhileUnfocused'),
       _ => '',
     };
     return '$when$away';

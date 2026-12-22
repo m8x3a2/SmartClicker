@@ -1,6 +1,8 @@
 // Statistics of scripts from the run history: a card per script, the
 // "By script" tab of the History page and a dialog for one script.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../state/app_controller.dart';
@@ -12,10 +14,10 @@ import '../widgets/status_colors.dart';
 String runsWord(int n) {
   final d = n % 10, h = n % 100;
   final w = d == 1 && h != 11
-      ? 'запуск'
+      ? tr('script_stats_view.run')
       : d >= 2 && d <= 4 && (h < 12 || h > 14)
-          ? 'запуска'
-          : 'запусков';
+      ? tr('script_stats_view.runs')
+      : tr('script_stats_view.runs810');
   return '$n $w';
 }
 
@@ -35,9 +37,9 @@ class ScriptStatsCard extends StatelessWidget {
     });
     final parts = [
       runsWord(s.runs),
-      if (s.ok > 0) 'успешно ${s.ok}',
-      if (s.errors > 0) 'с ошибкой ${s.errors}',
-      if (s.stopped > 0) 'остановлено ${s.stopped}',
+      if (s.ok > 0) tr('script_stats_view.succeeded', {'arg0': s.ok}),
+      if (s.errors > 0) tr('script_stats_view.failed', {'arg0': s.errors}),
+      if (s.stopped > 0) tr('script_stats_view.stopped', {'arg0': s.stopped}),
     ];
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -46,27 +48,39 @@ class ScriptStatsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (showName)
-              Text(s.script, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (showName) Text(s.script, style: const TextStyle(fontWeight: FontWeight.w600)),
             Text(parts.join(' · ')),
             Text(
-                'в среднем ${formatDuration(s.averageMs)} · всего ${formatDuration(s.totalMs)} · '
-                'самый долгий ${formatDuration(s.longestMs)}',
-                style: const TextStyle(color: mutedText)),
-            Row(children: [
-              Icon(Icons.circle, size: 10, color: lastColor),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                    'последний: ${timeStamp(last.started)} — ${statusLabels[last.status] ?? last.status}',
-                    style: const TextStyle(color: mutedText)),
-              ),
-            ]),
+              tr('script_stats_view.averageTotalLongest', {
+                'arg0': formatDuration(s.averageMs),
+                'arg1': formatDuration(s.totalMs),
+                'arg2': formatDuration(s.longestMs),
+              }),
+              style: const TextStyle(color: mutedText),
+            ),
+            Row(
+              children: [
+                Icon(Icons.circle, size: 10, color: lastColor),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    tr('script_stats_view.last', {
+                      'arg0': timeStamp(last.started),
+                      'arg1': statusLabels[last.status] ?? last.status,
+                    }),
+                    style: const TextStyle(color: mutedText),
+                  ),
+                ),
+              ],
+            ),
             if (s.topError != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: SelectableText(
-                  'Частая ошибка${s.topErrorCount > 1 ? ' (×${s.topErrorCount})' : ''}: ${s.topError}',
+                  tr('script_stats_view.frequentError', {
+                    'arg0': s.topErrorCount > 1 ? ' (×${s.topErrorCount})' : '',
+                    'arg1': s.topError,
+                  }),
                   style: TextStyle(color: levelColor('error')),
                   maxLines: 3,
                 ),
@@ -87,27 +101,27 @@ class ScriptStatsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = scriptStats(app.history);
     if (all.isEmpty) {
-      return const Center(
-          child: Text('Запусков пока не было', style: TextStyle(color: mutedText)));
+      return Center(
+        child: Text(tr('runs_view.noRunsYet'), style: TextStyle(color: mutedText)),
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 12),
-      children: [
-        _note(app),
-        for (final s in all) ScriptStatsCard(s),
-      ],
+      children: [_note(app), for (final s in all) ScriptStatsCard(s)],
     );
   }
 }
 
 Widget _note(AppController app) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Text(
-        'Считается по истории запусков: в ней сейчас ${app.history.length}, хранится до '
-        '${app.settings.historySize} (меняется в Настройках → «Логи и уведомления»)',
-        style: const TextStyle(color: mutedText, fontSize: 12),
-      ),
-    );
+  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+  child: Text(
+    tr('script_stats_view.basedOnSavedRunsHistory', {
+      'arg0': app.history.length,
+      'arg1': app.settings.historySize,
+    }),
+    style: const TextStyle(color: mutedText, fontSize: 12),
+  ),
+);
 
 /// Statistics of one script (the script menu).
 Future<void> showScriptStats(BuildContext context, AppController app, String script) {
@@ -115,11 +129,11 @@ Future<void> showScriptStats(BuildContext context, AppController app, String scr
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Статистика: $script'),
+      title: Text(tr('script_stats_view.statisticsFor', {'arg0': script})),
       content: SizedBox(
         width: 480,
         child: s == null
-            ? const Text('В истории нет запусков этого скрипта')
+            ? Text(tr('script_stats_view.noRunsFoundForThis'))
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,7 +141,7 @@ Future<void> showScriptStats(BuildContext context, AppController app, String scr
               ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('clipboard_screen.close'))),
       ],
     ),
   );

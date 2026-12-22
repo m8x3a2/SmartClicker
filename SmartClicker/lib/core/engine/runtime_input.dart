@@ -17,9 +17,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
   /// True when it is in front now.
   Future<bool> _bringRequired() async {
     final handle = _requiredHandle;
-    var w = handle == null
-        ? null
-        : backend.windows().where((w) => w.handle == handle).firstOrNull;
+    var w = handle == null ? null : backend.windows().where((w) => w.handle == handle).firstOrNull;
     // The bound window is gone (the program was restarted): find it again
     // by its name — with_window binds to a window anew on every run of the
     // block, a lasting require_window must not wait for a closed one.
@@ -30,7 +28,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
     if (w == null) return false;
     _requiredHandle = w.handle;
     if (_windowOk()) return true;
-    log('Окно "${w.title}" не спереди — вывожу вперёд', 'action');
+    log(tr('runtime_input.bringingForward', {'arg0': w.title}), 'action');
     await _focus(w.handle);
     await this.sleep(150, jitter: false);
     return _windowOk();
@@ -45,13 +43,14 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
     _checkLimits();
     if (!_windowOk()) {
       if (dryRun && _requireFocus) {
-        log('[тест] вывести вперёд окно "$_requiredWindow"', 'action');
+        log(tr('runtime_input.dryRunBringForward', {'arg0': _requiredWindow}), 'action');
       } else if (!_requireFocus || !await _bringRequired()) {
         log(
-            _requireFocus
-                ? 'Окно "$_requiredWindow" не удалось вывести вперёд (нет окна?) — жду…'
-                : 'Окно "$_requiredWindow" не активно — жду…',
-            'warn');
+          _requireFocus
+              ? tr('runtime_input.cannotFocusWaiting', {'arg0': _requiredWindow})
+              : tr('runtime_input.windowInactiveWaiting', {'arg0': _requiredWindow}),
+          'warn',
+        );
         _emitLine();
         var tries = 0;
         while (!_windowOk()) {
@@ -59,7 +58,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
           // Keep trying every 2 s: the window may appear or unminimize.
           if (_requireFocus && ++tries % 10 == 0 && await _bringRequired()) break;
         }
-        log('Окно "$_requiredWindow" снова активно, продолжаю');
+        log(tr('runtime_input.windowActiveResuming', {'arg0': _requiredWindow}));
       }
     }
     if ((showClicks || ghost || ghostOnce) && press && at != null) {
@@ -70,7 +69,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
     _actionDone = true;
     _alive();
     if (ghost || ghostOnce) {
-      log('👻 $description — призрак: не нажато', 'action');
+      log(tr('runtime_input.ghostModeInputSkipped', {'arg0': description}), 'action');
       if (ghostOnce && !ghost) {
         ghostOnce = false;
         emit({'t': 'ghost', 'on': false});
@@ -79,7 +78,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
     }
     if (dryRun) {
       _mapAction(description, at, press ? 'press' : 'move');
-      log('[тест] $description', 'action');
+      log(tr('system.dryRun', {'arg0': description}), 'action');
       return false;
     }
     log(description, 'action');
@@ -92,14 +91,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
 
   void _mapAction(String what, Pt? at, String kind) {
     if (++_mapCount > mapLimit) return;
-    emit({
-      't': 'act',
-      'm': what,
-      'l': _shownLine,
-      'k': kind,
-      'x': ?at?.x,
-      'y': ?at?.y,
-    });
+    emit({'t': 'act', 'm': what, 'l': _shownLine, 'k': kind, 'x': ?at?.x, 'y': ?at?.y});
   }
 
   Future<void> _moveSmooth(Pt to, num duration, {bool curved = true}) async {
@@ -206,9 +198,8 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
     final hold = c.opt('hold');
     Pt? p;
     if (hasPoint) p = _scatter(c, _point(c, 0, 'click'));
-    final what = n == 2 ? 'двойной клик' : 'клик';
-    final desc =
-        '$what${btn == 'left' ? '' : ' ($btn)'}${p != null ? ' → ${_fmtPt(p)}' : ''}';
+    final what = n == 2 ? tr('runtime_input.doubleClick') : tr('runtime_input.click');
+    final desc = '$what${btn == 'left' ? '' : ' ($btn)'}${p != null ? ' → ${_fmtPt(p)}' : ''}';
     if (!await _guardInput(desc, at: p)) return null;
     if (p != null) {
       await _goto(c, p);
@@ -232,8 +223,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
     }
     for (final p in parts) {
       if (!vkByName.containsKey(p)) {
-        c.fail('Неизвестная клавиша "$p" в "$spec". '
-            'Примеры: "enter", "ctrl+c", "f5", "a", "left"');
+        c.fail(tr('runtime_input.unknownKeyInTryEnter', {'arg0': p, 'arg1': spec}));
       }
     }
     return parts;
@@ -290,8 +280,7 @@ extension ScriptRuntimeRuntimeInput on ScriptRuntime {
       final proc = q.substring(0, bar).trim();
       for (final w in all) {
         if (w.matches('$proc|')) {
-          log('Окно "$q" не найдено по заголовку — беру верхнее окно '
-              'программы $proc: "${w.title}"', 'warn');
+          log(tr('runtime_input.noWindowTitledUsingTop', {'arg0': q, 'arg1': proc, 'arg2': w.title}), 'warn');
           return w;
         }
       }

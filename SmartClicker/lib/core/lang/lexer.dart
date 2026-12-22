@@ -1,5 +1,6 @@
 // Lexer of ClickScript: text -> tokens (with offsets and comments for blocks).
 
+import '../../app/l10n/l10n.dart';
 import 'values.dart';
 
 enum T { number, percent, string, template, ident, keyword, op, eof }
@@ -16,13 +17,12 @@ class Token {
   /// Offsets of the token in the source: [start, end).
   final int start;
   final int end;
-  const Token(this.type, this.text, this.value, this.line, this.nl,
-      [this.start = 0, this.end = 0]);
+  const Token(this.type, this.text, this.value, this.line, this.nl, [this.start = 0, this.end = 0]);
 
   bool isOp(String s) => type == T.op && text == s;
   bool isKw(String s) => type == T.keyword && text == s;
   @override
-  String toString() => type == T.eof ? 'конец файла' : "'$text'";
+  String toString() => type == T.eof ? tr('lexer.endOfFile') : "'$text'";
 }
 
 /// A `// ...` or `/* ... */` comment; kept by the lexer for the block
@@ -98,8 +98,7 @@ class Lexer {
       _tokStart = i;
       if (i >= s.length) break;
       final c = s[i];
-      if (_isDigit(c) ||
-          (c == '.' && i + 1 < s.length && _isDigit(s[i + 1]))) {
+      if (_isDigit(c) || (c == '.' && i + 1 < s.length && _isDigit(s[i + 1]))) {
         _number();
       } else if (_isIdStart(c)) {
         final st = i;
@@ -124,8 +123,10 @@ class Lexer {
         }
         _add(T.string, s.substring(st, i), s.substring(st, i).toUpperCase());
       } else {
-        final op = _ops.firstWhere((o) => s.startsWith(o, i),
-            orElse: () => _err("Неожиданный символ '$c'"));
+        final op = _ops.firstWhere(
+          (o) => s.startsWith(o, i),
+          orElse: () => _err(tr('lexer.unexpectedCharacter', {'arg0': c})),
+        );
         i += op.length;
         _add(T.op, op);
       }
@@ -158,7 +159,7 @@ class Lexer {
         comments.add(Comment(st, i, line, false));
       } else if (s.startsWith('/*', i)) {
         final end = s.indexOf('*/', i + 2);
-        if (end < 0) _err('Комментарий /* не закрыт');
+        if (end < 0) _err(tr('lexer.unclosedComment'));
         comments.add(Comment(i, end + 2, line, true));
         line += '\n'.allMatches(s.substring(i, end)).length;
         i = end + 2;
@@ -200,7 +201,7 @@ class Lexer {
       final unit = s.substring(us, i);
       final mul = _units[unit];
       if (mul == null) {
-        _err("Неизвестная единица '$unit' после числа (можно: ms, s, m, h, px)");
+        _err(tr('lexer.unknownUnitUseMsS', {'arg0': unit}));
       }
       value = value * mul;
     }
@@ -227,7 +228,7 @@ class Lexer {
   String _escape() {
     // s[i] == '\\'
     i++;
-    if (i >= s.length) _err('Строка не закрыта');
+    if (i >= s.length) _err(tr('lexer.unterminatedString'));
     final c = s[i++];
     switch (c) {
       case 'n':
@@ -256,7 +257,7 @@ class Lexer {
     i++;
     final sb = StringBuffer();
     while (true) {
-      if (i >= s.length || s[i] == '\n') _err('Строка не закрыта кавычкой $q');
+      if (i >= s.length || s[i] == '\n') _err(tr('lexer.missingClosingQuote', {'arg0': q}));
       final c = s[i];
       if (c == q) {
         i++;
@@ -276,7 +277,7 @@ class Lexer {
     final parts = <Object>[];
     final sb = StringBuffer();
     while (true) {
-      if (i >= s.length) _err('Шаблонная строка не закрыта символом `');
+      if (i >= s.length) _err(tr('lexer.unterminatedTemplateString'));
       final c = s[i];
       if (c == '`') {
         i++;
@@ -301,7 +302,7 @@ class Lexer {
           if (s[i] == '\n') line++;
           i++;
         }
-        if (depth > 0) _err(r'Не закрыта ${ в шаблонной строке');
+        if (depth > 0) _err(tr('lexer.unterminatedInterpolationInTemplateString'));
         parts.add(TemplateExpr(s.substring(st, i - 1), ln));
         continue;
       }

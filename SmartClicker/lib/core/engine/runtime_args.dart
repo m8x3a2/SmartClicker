@@ -15,15 +15,14 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
       final p = num.tryParse(v.trim());
       if (p != null) return p;
     }
-    c.fail('$what: ожидалось число, получено ${stringify(v, quote: true)}');
+    c.fail(tr('runtime_args.expectedNumberGot', {'arg0': what, 'arg1': stringify(v, quote: true)}));
   }
 
-  num _nOr(CallCtx c, Object? v, num def, String what) =>
-      v == null ? def : _n(c, v, what);
+  num _nOr(CallCtx c, Object? v, num def, String what) => v == null ? def : _n(c, v, what);
 
   String _s(CallCtx c, Object? v, String what) {
     if (v is String) return v;
-    if (v == null) c.fail('$what: ожидалась строка');
+    if (v == null) c.fail(tr('runtime_args.expectedString', {'arg0': what}));
     return stringify(v);
   }
 
@@ -41,7 +40,7 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
     if (v is Percent) {
       return ((isX ? a.x : a.y) + (isX ? a.w : a.h) * v.value / 100).round();
     }
-    if (v == null) c.fail('$what: не задана координата ${isX ? 'x' : 'y'}');
+    if (v == null) c.fail(tr('runtime_args.missingCoordinate', {'arg0': what, 'arg1': isX ? 'x' : 'y'}));
     return ((isX ? a.x : a.y) + _n(c, v, what)).round();
   }
 
@@ -55,25 +54,19 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
     final first = c.arg(i);
     if (first is Map) {
       // Accept a point object such as the result of find_color().
-      return (
-        x: _coord(c, first['x'], true, a, what),
-        y: _coord(c, first['y'], false, a, what)
-      );
+      return (x: _coord(c, first['x'], true, a, what), y: _coord(c, first['y'], false, a, what));
     }
-    return (
-      x: _coord(c, c.arg(i, 'x'), true, a, what),
-      y: _coord(c, c.arg(i + 1, 'y'), false, a, what)
-    );
+    return (x: _coord(c, c.arg(i, 'x'), true, a, what), y: _coord(c, c.arg(i + 1, 'y'), false, a, what));
   }
 
   /// timeout: (30 s), interval: (200 ms), percent: (how much of the area
   /// must differ, 1 %), tolerance: (per pixel, 30) of wait_change / wait_still.
   ({int timeout, int interval, double percent, int tolerance}) _changeOptions(CallCtx c, String fn) => (
-        timeout: _nOr(c, c.opt('timeout'), 30000, 'timeout').round(),
-        interval: math.max(50, _nOr(c, c.opt('interval'), 200, 'interval').round()),
-        percent: _nOr(c, c.opt('percent'), 1, 'percent').toDouble().clamp(0.01, 100),
-        tolerance: _nOr(c, c.opt('tolerance'), 30, 'tolerance').round().clamp(0, 765),
-      );
+    timeout: _nOr(c, c.opt('timeout'), 30000, 'timeout').round(),
+    interval: math.max(50, _nOr(c, c.opt('interval'), 200, 'interval').round()),
+    percent: _nOr(c, c.opt('percent'), 1, 'percent').toDouble().clamp(0.01, 100),
+    tolerance: _nOr(c, c.opt('tolerance'), 30, 'tolerance').round().clamp(0, 765),
+  );
 
   /// Rectangle given as x, y, w, h starting at argument [i]; the whole
   /// area (screen or bound window) when the arguments are missing.
@@ -81,7 +74,7 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
     final a = _area();
     if (c.args.length <= i) return a;
     if (c.args.length < i + 4) {
-      c.fail('$what: область задаётся четырьмя числами — x, y, ширина, высота');
+      c.fail(tr('runtime_args.expectedXYWidthAnd', {'arg0': what}));
     }
     return (
       x: _coord(c, c.arg(i), true, a, what),
@@ -96,16 +89,12 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
     final scale = _nOr(c, c.opt('scale'), 0, 'scale').round();
     try {
       final explicit = c.opt('engine');
-      var engine = ocrEngineId(
-          _s(c, explicit ?? cfg['ocrEngine'] ?? 'paddle', 'engine'));
+      var engine = ocrEngineId(_s(c, explicit ?? cfg['ocrEngine'] ?? 'paddle', 'engine'));
       // Chosen in the program but not installed: fall back to the fast one.
-      if (engine == 'paddle' &&
-          explicit == null &&
-          !PaddleOcr.installed(cfg['ocrDir'] as String? ?? '')) {
+      if (engine == 'paddle' && explicit == null && !PaddleOcr.installed(cfg['ocrDir'] as String? ?? '')) {
         if (!_ocrFallbackLogged) {
           _ocrFallbackLogged = true;
-          log('Точное распознавание (PaddleOCR) не установлено — читаю быстрым '
-              'встроенным в Windows', 'warn');
+          log(tr('runtime_args.paddleocrUnavailableUsingWindowsOcr'), 'warn');
         }
         engine = 'windows';
       }
@@ -113,17 +102,19 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
         return backend.readText(r.x, r.y, r.w, r.h, lang: lang, scale: scale);
       }
       return ocrBitmap(
-          backend, Bitmap(r.w, r.h, backend.capture(r.x, r.y, r.w, r.h)),
-          engine: engine, ocrDir: cfg['ocrDir'] as String? ?? '');
+        backend,
+        Bitmap(r.w, r.h, backend.capture(r.x, r.y, r.w, r.h)),
+        engine: engine,
+        ocrDir: cfg['ocrDir'] as String? ?? '',
+      );
     } on ScriptError {
       rethrow;
     } catch (e) {
-      c.fail('Распознавание текста: $e');
+      c.fail(tr('runtime_args.textRecognition', {'arg0': e}));
     }
   }
 
-  String _imagePath(String name) =>
-      _path(name.toLowerCase().endsWith('.png') ? name : '$name.png');
+  String _imagePath(String name) => _path(name.toLowerCase().endsWith('.png') ? name : '$name.png');
 
   Bitmap _image(CallCtx c, String name, String what) {
     final path = _imagePath(name);
@@ -131,8 +122,9 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
     if (cached != null) return cached;
     final f = File(path);
     if (!f.existsSync()) {
-      c.fail('$what: картинка "$name" не найдена ($path). Сохраните её командой '
-          'screenshot("$name", x, y, w, h) или кнопкой «Вырезать картинку»');
+      c.fail(
+        tr('runtime_args.imageMissingSaveItWith', {'arg0': what, 'arg1': name, 'arg2': path, 'arg3': name}),
+      );
     }
     try {
       return _images[path] = pngDecode(f.readAsBytesSync());
@@ -145,7 +137,7 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
   String _colorMode(CallCtx c, String def, String what) {
     final m = _s(c, c.opt('mode', def), 'mode').toLowerCase();
     if (!const {'avg', 'median', 'main'}.contains(m)) {
-      c.fail('$what: mode — "avg" (среднее), "median" (медиана) или "main" (основной цвет)');
+      c.fail(tr('runtime_args.modeMustBeAvgMedian', {'arg0': what}));
     }
     return m;
   }
@@ -154,7 +146,7 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
   String _colorBy(CallCtx c, String what) {
     final b = _s(c, c.opt('by', 'rgb'), 'by').toLowerCase();
     if (!const {'rgb', 'hue', 'bright'}.contains(b)) {
-      c.fail('$what: by — "rgb", "hue" (оттенок) или "bright" (яркость)');
+      c.fail(tr('runtime_args.byMustBeRgbHue', {'arg0': what}));
     }
     return b;
   }
@@ -167,11 +159,14 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
       final p = findBitmap(s.hay, s.img, tolerance: s.tol);
       if (p != null) hit = (x: p.x, y: p.y, w: s.img.w, h: s.img.h, scale: 1.0);
     } else {
-      hit = findBitmapScaled(s.hay, s.img,
-          tolerance: s.tol,
-          minScale: s.scale!.lo,
-          maxScale: s.scale!.hi,
-          center: s.scale!.center);
+      hit = findBitmapScaled(
+        s.hay,
+        s.img,
+        tolerance: s.tol,
+        minScale: s.scale!.lo,
+        maxScale: s.scale!.hi,
+        center: s.scale!.center,
+      );
     }
     return hit == null ? null : _hitMap(s.r, hit);
   }
@@ -180,21 +175,27 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
   List<Object?> _findImages(CallCtx c, int i, String what) {
     final s = _imageSearch(c, i, what);
     final max = _nOr(c, c.opt('max'), 100, 'max').round();
-    if (max < 1) c.fail('$what: max должен быть не меньше 1');
+    if (max < 1) c.fail(tr('runtime_args.maxMustBeAtLeast', {'arg0': what}));
     final hits = s.scale == null
         ? findAllBitmap(s.hay, s.img, tolerance: s.tol, max: max)
-        : findAllBitmapScaled(s.hay, s.img,
+        : findAllBitmapScaled(
+            s.hay,
+            s.img,
             tolerance: s.tol,
             minScale: s.scale!.lo,
             maxScale: s.scale!.hi,
             center: s.scale!.center,
-            max: max);
+            max: max,
+          );
     return [for (final h in hits) _hitMap(s.r, h)];
   }
 
   /// The picture, the captured area and the search options of the image functions.
-  ({Bitmap img, Bitmap hay, Rect4 r, int tol, ({double lo, double hi, double? center})? scale})
-      _imageSearch(CallCtx c, int i, String what) {
+  ({Bitmap img, Bitmap hay, Rect4 r, int tol, ({double lo, double hi, double? center})? scale}) _imageSearch(
+    CallCtx c,
+    int i,
+    String what,
+  ) {
     final img = _image(c, _s(c, c.arg(0, 'name'), what), what);
     final r = _region(c, i, what);
     final tol = _nOr(c, c.opt('tolerance'), 20, 'tolerance').round();
@@ -222,8 +223,7 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
   /// `scale:` of the image functions: null — exact size; a number — about
   /// that scale (±6%); a range `0.5..2` or `[0.5, 2]`; `"auto"` / `true` —
   /// from half to double size.
-  ({double lo, double hi, double? center})? _scaleRange(
-      CallCtx c, Object? v, String what) {
+  ({double lo, double hi, double? center})? _scaleRange(CallCtx c, Object? v, String what) {
     if (v == null || v == false || v == 1) return null;
     if (v == true || (v is String && v.toLowerCase() == 'auto')) {
       return (lo: 0.5, hi: 2.0, center: null);
@@ -236,15 +236,15 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
       lo = v[0] as num;
       hi = v[1] as num;
     } else if (v is num) {
-      if (v <= 0) c.fail('$what: scale должен быть больше нуля');
+      if (v <= 0) c.fail(tr('runtime_args.scaleMustBePositive', {'arg0': what}));
       return (lo: v / 1.06, hi: v * 1.06, center: v.toDouble());
     }
     if (lo == null || hi == null) {
-      c.fail('$what: scale — число (1.5), диапазон (0.5..2) или "auto"');
+      c.fail(tr('runtime_args.scaleMustBeANumber', {'arg0': what}));
     }
     if (lo > hi) (lo, hi) = (hi, lo);
-    if (lo <= 0) c.fail('$what: scale должен быть больше нуля');
-    if (hi / lo > 16) c.fail('$what: слишком широкий диапазон scale');
+    if (lo <= 0) c.fail(tr('runtime_args.scaleMustBePositive', {'arg0': what}));
+    if (hi / lo > 16) c.fail(tr('runtime_args.scaleRangeTooWide', {'arg0': what}));
     return (lo: lo.toDouble(), hi: hi.toDouble(), center: null);
   }
 
@@ -269,17 +269,21 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
       final n = h.length == 6 ? int.tryParse(h, radix: 16) : null;
       if (n != null) return n;
     }
-    c.fail('Цвет задаётся как "#RRGGBB", получено ${stringify(v, quote: true)}');
+    c.fail(tr('runtime_args.expectedColorRrggbbGot', {'arg0': stringify(v, quote: true)}));
   }
 
   /// Text to compare: null (nothing recognized) is an empty text.
-  String _plain(Object? v) => v == null ? '' : v is String ? v : stringify(v);
+  String _plain(Object? v) => v == null
+      ? ''
+      : v is String
+      ? v
+      : stringify(v);
 
   /// errors:, percent:, case:, part:, lookalike: of similar / text_in.
   MatchRules _matchRules(CallCtx c, String fn) {
     final mode = '${c.opt('case', 'ignore')}'.toLowerCase();
     if (!const {'ignore', 'lower', 'upper', 'exact'}.contains(mode)) {
-      c.fail('$fn: case может быть "ignore" (по умолчанию — регистр не важен) или "exact", а не "$mode"');
+      c.fail(tr('runtime_args.expectedCaseIgnoreOrExact', {'arg0': fn, 'arg1': mode}));
     }
     final e = c.opt('errors'), p = c.opt('percent');
     return MatchRules(
@@ -298,8 +302,16 @@ extension ScriptRuntimeRuntimeArgs on ScriptRuntime {
       return ScriptRuntime._loose(text).contains(ScriptRuntime._loose(want));
     }
     final r = _matchRules(c, fn);
-    return textMatches(text, want, MatchRules(
-        errors: r.errors ?? 0, percent: r.percent, exactCase: r.exactCase,
-        part: r.part, lookalike: r.lookalike));
+    return textMatches(
+      text,
+      want,
+      MatchRules(
+        errors: r.errors ?? 0,
+        percent: r.percent,
+        exactCase: r.exactCase,
+        part: r.part,
+        lookalike: r.lookalike,
+      ),
+    );
   }
 }

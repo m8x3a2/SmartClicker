@@ -14,12 +14,16 @@ final placeholderPattern = RegExp(r'\{([A-Za-z_][A-Za-z0-9_]*)\}');
 
 /// The placeholders of [text], in order of appearance, without repeats.
 List<String> placeholdersOf(String text) => [
-      ...{for (final m in placeholderPattern.allMatches(text)) m[0]!}
-    ];
+  ...{for (final m in placeholderPattern.allMatches(text)) m[0]!},
+];
 
 /// The language of the interface now.
 class L10n {
   L10n._();
+
+  // Rebuild derived lists and lookup tables on the next access after a switch.
+  static final _cache = <String, Object>{};
+  static T memo<T extends Object>(String key, T Function() build) => _cache.putIfAbsent(key, build) as T;
 
   static String _code = 'ru';
 
@@ -32,12 +36,14 @@ class L10n {
   static bool get isBuiltin => builtinLanguages.containsKey(_code);
 
   static void useBuiltin(String code) {
+    _cache.clear();
     _code = builtinLanguages.containsKey(code) ? code : 'ru';
     _custom = const {};
   }
 
   /// A loaded language; strings it lacks are shown in English.
   static void useCustom(String code, Map<String, String> strings) {
+    _cache.clear();
     _code = code;
     _custom = Map.unmodifiable(strings);
   }
@@ -60,7 +66,16 @@ class L10n {
 
 /// The text of [key] with the values of [args] put into its `{placeholders}`.
 String tr(String key, [Map<String, Object?> args = const {}]) {
-  final s = L10n.text(key);
+  return _fill(L10n.text(key), args);
+}
+
+/// Only built-in resources may supply executable script fragments.
+String builtinTr(String key, [Map<String, Object?> args = const {}]) {
+  final entry = catalog[key]!;
+  return _fill(L10n.code == 'ru' ? entry.ru : entry.en, args);
+}
+
+String _fill(String s, Map<String, Object?> args) {
   if (args.isEmpty) return s;
   return s.replaceAllMapped(placeholderPattern, (m) {
     final k = m[1]!;

@@ -43,7 +43,7 @@ extension AppControllerAutorun on AppController {
             w.title.trim().isNotEmpty &&
             !AppController._systemProcesses.contains(w.process.toLowerCase()) &&
             seen.add(w.process.toLowerCase()))
-          w
+          w,
     ];
   }
 
@@ -53,10 +53,14 @@ extension AppControllerAutorun on AppController {
     if (!isRunning) _autoOwner = null;
     final List<(AutoRule, AutoAction)> actions;
     try {
-      actions = _autoWatch.check(autoRules, backend.windows(), backend.activeWindow(),
-          idle: state == RunState.idle,
-          owner: _autoOwner,
-          ownerPaused: _autoPaused && state == RunState.paused);
+      actions = _autoWatch.check(
+        autoRules,
+        backend.windows(),
+        backend.activeWindow(),
+        idle: state == RunState.idle,
+        owner: _autoOwner,
+        ownerPaused: _autoPaused && state == RunState.paused,
+      );
     } catch (e, s) {
       ErrorJournal.record(e, s, where: 'autorun');
       return;
@@ -65,30 +69,44 @@ extension AppControllerAutorun on AppController {
       switch (a) {
         case AutoAction.start:
           if (!store.exists(r.script)) {
-            notify('Автозапуск', 'Скрипт "${r.script}" не найден — запуск пропущен',
-                level: 'warn');
+            notify(
+              tr('autorun.autorun'),
+              tr('autorun.scriptNotFoundRunSkipped', {'arg0': r.script}),
+              level: 'warn',
+            );
             continue;
           }
           r.lastRun = DateTime.now();
           saveAutoRules();
-          notify('Автозапуск', '"${r.script}" — ${r.trigger == 'focus' ? 'окно активно' : 'программа запущена'}: ${r.target}');
+          notify(
+            tr('autorun.autorun'),
+            '"${r.script}" — ${r.trigger == 'focus' ? tr('autorun.windowActive') : tr('autorun.programStarted')}: ${r.target}',
+          );
           _autoOwner = r;
           _autoPaused = false;
-          runByName(r.script, reason: '⚡ Автозапуск: ${r.describe()}', via: 'autorun').then((ok) {
+          runByName(r.script, reason: tr('autorun.autorun45', {'arg0': r.describe()}), via: 'autorun').then((
+            ok,
+          ) {
             if (!ok && identical(_autoOwner, r)) _autoOwner = null;
           });
         case AutoAction.stop:
-          _log('system', '⚡ «${r.target}» ${r.trigger == 'focus' ? 'больше не активно' : 'закрыта'} — останавливаю');
+          _log(
+            'system',
+            tr('autorun.stopping', {
+              'arg0': r.target,
+              'arg1': r.trigger == 'focus' ? tr('autorun.lostFocus') : tr('autorun.closed'),
+            }),
+          );
           stop();
         case AutoAction.pause:
           if (state == RunState.running) {
-            _log('system', '⚡ Окно «${r.target}» не активно — пауза до его возвращения');
+            _log('system', tr('autorun.lostFocusPausedUntilIt', {'arg0': r.target}));
             togglePause();
             _autoPaused = true;
           }
         case AutoAction.resume:
           if (state == RunState.paused) {
-            _log('system', '⚡ Окно «${r.target}» снова активно — продолжаю');
+            _log('system', tr('autorun.activeAgainResuming', {'arg0': r.target}));
             togglePause();
           }
           _autoPaused = false;
@@ -105,12 +123,15 @@ extension AppControllerAutorun on AppController {
       if (t.mode == 'once') t.enabled = false; // done
       saveSchedule();
       if (!store.exists(t.script)) {
-        notify('Расписание', 'Скрипт "${t.script}" не найден — запуск пропущен',
-            level: 'warn');
+        notify(
+          tr('autorun.schedule'),
+          tr('autorun.scriptNotFoundRunSkipped', {'arg0': t.script}),
+          level: 'warn',
+        );
         continue;
       }
-      notify('Запуск по расписанию', '"${t.script}" (${t.describe()})');
-      runByName(t.script, reason: '⏰ Запуск по расписанию: ${t.describe()}', via: 'schedule');
+      notify(tr('autorun.scheduledRun'), '"${t.script}" (${t.describe()})');
+      runByName(t.script, reason: tr('autorun.scheduledRun53', {'arg0': t.describe()}), via: 'schedule');
       return; // one script at a time
     }
   }

@@ -1,16 +1,18 @@
 // Автозапуск → «По файлу»: scripts that start when a file changes (a neural
 // network or another program wrote a task), and the window of a rule.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/automation/file_watch.dart';
 import '../../state/app_controller.dart';
 import '../widgets/page_parts.dart';
 
-const fileRunModeLabels = {
-  FileRunMode.ask: 'Спросить перед запуском',
-  FileRunMode.test: 'Запустить в тестовом режиме (без кликов)',
-  FileRunMode.run: 'Запустить сразу',
+Map<FileRunMode, String> get fileRunModeLabels => {
+  FileRunMode.ask: tr('file_rules_tab.askBeforeRunning'),
+  FileRunMode.test: tr('file_rules_tab.dryRunNoClicks'),
+  FileRunMode.run: tr('file_rules_tab.runImmediately'),
 };
 
 class FileRulesTab extends StatelessWidget {
@@ -27,23 +29,21 @@ class FileRulesTab extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: app.scripts.isEmpty ? null : () => _edit(context),
             icon: const Icon(Icons.add),
-            label: const Text('Добавить правило'),
+            label: Text(tr('autorun_screen.addRule')),
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(24, 12, 24, 10),
           child: Text(
-            'Скрипт запускается, когда меняется файл — например, нейросеть записала задание в «задание.json». '
-            'Файл без пути лежит в папке files. Изменение засчитывается, когда файл не меняется 1 секунду; '
-            'то, что было в файле при запуске SmartClicker, изменением не считается. Можно ждать не любого изменения, '
-            'а значения «да» по ключу JSON (например, ready). Если работает другой скрипт или включён безопасный режим, '
-            'запуск ждёт (до 10 минут) или не делается. Справка → «Идеи использования».',
+            tr('file_rules_tab.startAScriptWhenA'),
             style: TextStyle(color: mutedText, fontSize: 12.5),
           ),
         ),
         Expanded(
           child: app.fileRules.isEmpty
-              ? const Center(child: Text('Правил пока нет', style: TextStyle(color: mutedText)))
+              ? Center(
+                  child: Text(tr('autorun_screen.noRulesYet'), style: TextStyle(color: mutedText)),
+                )
               : ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
@@ -58,21 +58,26 @@ class FileRulesTab extends StatelessWidget {
                         ),
                         title: Text(r.script),
                         subtitle: Text(
-                            '${app.scripts.contains(r.script) ? '' : 'Скрипт не найден!   ·   '}'
-                            'Запуск ${r.describe()}   ·   '
-                            '${r.lastRun == null ? 'ещё не запускался' : 'последний запуск: ${timeStamp(r.lastRun!)}'}',
-                            style: const TextStyle(color: mutedText)),
+                          tr('autorun_screen.run437', {
+                            'arg0': app.scripts.contains(r.script) ? '' : tr('autorun_screen.scriptNotFound'),
+                            'arg1': r.describe(),
+                            'arg2': r.lastRun == null
+                                ? tr('autorun_screen.neverRun')
+                                : tr('autorun_screen.lastRun', {'arg0': timeStamp(r.lastRun!)}),
+                          }),
+                          style: const TextStyle(color: mutedText),
+                        ),
                         onTap: () => _edit(context, r),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: 'Изменить правило',
+                              tooltip: tr('file_rules_tab.editRule'),
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: () => _edit(context, r),
                             ),
                             IconButton(
-                              tooltip: 'Удалить правило',
+                              tooltip: tr('autorun_screen.deleteRule'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () => app.removeFileRule(r),
                             ),
@@ -99,20 +104,23 @@ class FileRulesTab extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text(old == null ? 'Скрипт по изменению файла' : 'Изменить правило'),
+          title: Text(old == null ? tr('file_rules_tab.runWhenAFileChanges') : tr('file_rules_tab.editRule')),
           content: SizedBox(
             width: 480,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Скрипт', style: TextStyle(color: mutedText, fontSize: 12)),
+                Text(tr('autorun_screen.script'), style: TextStyle(color: mutedText, fontSize: 12)),
                 DropdownButton<String>(
                   isExpanded: true,
                   value: script,
                   items: [
                     for (final n in app.scripts)
-                      DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                        value: n,
+                        child: Text(n, overflow: TextOverflow.ellipsis),
+                      ),
                   ],
                   onChanged: (v) => setState(() => script = v ?? script),
                 ),
@@ -120,11 +128,11 @@ class FileRulesTab extends StatelessWidget {
                 TextField(
                   controller: path,
                   decoration: InputDecoration(
-                    labelText: 'Файл',
-                    helperText: 'Имя в папке files («задание.json») или полный путь',
+                    labelText: tr('file_rules_tab.file'),
+                    helperText: tr('file_rules_tab.nameInTheFilesFolder'),
                     errorText: error,
                     suffixIcon: IconButton(
-                      tooltip: 'Выбрать файл…',
+                      tooltip: tr('file_rules_tab.chooseFile'),
                       icon: const Icon(Icons.folder_open),
                       onPressed: () {
                         final p = app.pickWatchedFile();
@@ -136,15 +144,14 @@ class FileRulesTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: key,
-                  decoration: const InputDecoration(
-                    labelText: 'Ключ JSON (необязательно)',
-                    helperText: 'Пусто — любое изменение файла. «ready» — только когда ready станет true '
-                        '(или не 0, не пусто); «a.b» — значение внутри',
+                  decoration: InputDecoration(
+                    labelText: tr('file_rules_tab.jsonKeyOptional'),
+                    helperText: tr('file_rules_tab.leaveBlankForAnyChange'),
                     helperMaxLines: 2,
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Как запускать', style: TextStyle(color: mutedText, fontSize: 12)),
+                Text(tr('file_rules_tab.runMode'), style: TextStyle(color: mutedText, fontSize: 12)),
                 DropdownButton<FileRunMode>(
                   isExpanded: true,
                   value: mode,
@@ -154,40 +161,34 @@ class FileRulesTab extends StatelessWidget {
                   ],
                   onChanged: (v) => setState(() => mode = v ?? mode),
                 ),
-                Text(
-                  switch (mode) {
-                    FileRunMode.ask => 'Сверху окна появится вопрос «Запустить?». Нет ответа минуту — скрипт не запускается. '
-                        'Для работы без присмотра (ночью) выберите «Запустить сразу».',
-                    FileRunMode.test => 'Скрипт выполнится, но клики и клавиши только запишутся в лог — удобно проверить, '
-                        'что задание читается правильно.',
-                    FileRunMode.run => 'Скрипт запускается сам, без вопросов. Включайте, когда уверены в скрипте и в том, '
-                        'кто меняет файл.',
-                  },
-                  style: const TextStyle(color: mutedText, fontSize: 12),
-                ),
+                Text(switch (mode) {
+                  FileRunMode.ask => tr('file_rules_tab.aConfirmationAppearsAtThe'),
+                  FileRunMode.test => tr('file_rules_tab.logClicksAndKeystrokesWithout'),
+                  FileRunMode.run => tr('file_rules_tab.startAutomaticallyOnlyEnableThis'),
+                }, style: const TextStyle(color: mutedText, fontSize: 12)),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: 220,
                   child: TextField(
                     controller: gap,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Не чаще раза в, с'),
+                    decoration: InputDecoration(labelText: tr('file_rules_tab.minimumInterval')),
                   ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('autorun_screen.cancel'))),
             FilledButton(
               onPressed: () {
                 if (path.text.trim().isEmpty) {
-                  setState(() => error = 'Укажите файл');
+                  setState(() => error = tr('file_rules_tab.specifyAFile'));
                   return;
                 }
                 Navigator.pop(ctx, true);
               },
-              child: Text(old == null ? 'Добавить' : 'Сохранить'),
+              child: Text(old == null ? tr('autorun_screen.add') : tr('autorun_screen.save')),
             ),
           ],
         ),
@@ -196,8 +197,15 @@ class FileRulesTab extends StatelessWidget {
     if (ok != true) return;
     final seconds = (int.tryParse(gap.text.trim()) ?? 30).clamp(0, 86400);
     if (old == null) {
-      app.addFileRule(FileRule(
-          script: script, path: path.text.trim(), key: key.text.trim(), mode: mode, minGapSec: seconds));
+      app.addFileRule(
+        FileRule(
+          script: script,
+          path: path.text.trim(),
+          key: key.text.trim(),
+          mode: mode,
+          minGapSec: seconds,
+        ),
+      );
     } else {
       old
         ..script = script

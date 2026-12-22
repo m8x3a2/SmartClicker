@@ -115,10 +115,7 @@ class _SlotFieldState extends State<_SlotField> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.swatch != null && _text) ...[
-            _swatch(widget.swatch!),
-            const SizedBox(width: 4),
-          ],
+          if (widget.swatch != null && _text) ...[_swatch(widget.swatch!), const SizedBox(width: 4)],
           Flexible(
             child: IntrinsicWidth(
               child: TextField(
@@ -253,7 +250,7 @@ class _TextAreaState extends State<_TextArea> {
               Padding(
                 padding: const EdgeInsets.only(top: 3),
                 child: Text(
-                  'Ошибка: $_err (Esc — отменить правку)',
+                  tr('slot_field.errorEscToCancel', {'arg0': _err}),
                   style: const TextStyle(fontSize: 11.5, color: Color(0xFFFF7B72)),
                 ),
               ),

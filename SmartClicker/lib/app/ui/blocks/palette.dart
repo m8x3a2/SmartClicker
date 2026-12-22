@@ -7,7 +7,9 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
       onWillAcceptWithDetails: (d) => d.data.path != null && _editable,
       onAcceptWithDetails: (d) => _deletePath(d.data.path!),
       builder: (context, cand, _) => SizedBox(
-        width: open ? _BlocksEditorState._railWidth + 1 + _BlocksEditorState._flyWidth : _BlocksEditorState._railWidth,
+        width: open
+            ? _BlocksEditorState._railWidth + 1 + _BlocksEditorState._flyWidth
+            : _BlocksEditorState._railWidth,
         child: Stack(
           children: [
             Row(
@@ -26,19 +28,12 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.delete_outline,
-                        size: 34,
-                        color: cand.isNotEmpty ? Colors.white : _muted,
-                      ),
+                      Icon(Icons.delete_outline, size: 34, color: cand.isNotEmpty ? Colors.white : _muted),
                       const SizedBox(height: 6),
                       Text(
-                        open ? 'Отпустите здесь,\nчтобы удалить блок' : 'Удалить',
+                        open ? tr('palette.dropHereToDeleteThe') : tr('guard_tab.delete'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: cand.isNotEmpty ? Colors.white : _muted,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: cand.isNotEmpty ? Colors.white : _muted),
                       ),
                     ],
                   ),
@@ -59,7 +54,7 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
       child: Column(
         children: [
           IconButton(
-            tooltip: open ? 'Скрыть список блоков' : 'Показать список блоков',
+            tooltip: open ? tr('palette.hidePalette') : tr('palette.showPalette'),
             visualDensity: VisualDensity.compact,
             icon: Icon(open ? Icons.chevron_left : Icons.chevron_right, size: 20),
             onPressed: _togglePalette,
@@ -118,7 +113,8 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
     final shape = shapeOf(item.code);
     final spec = shape is XCall ? specFor(shape.name) : null;
     final hint =
-        spec?.hint ?? (item.value ? '' : kindHints[_BlocksEditorState._snippet(item.code).firstOrNull?.kind] ?? '');
+        spec?.hint ??
+        (item.value ? '' : kindHints[_BlocksEditorState._snippet(item.code).firstOrNull?.kind] ?? '');
     return '${item.words} ${item.code} $hint'.toLowerCase().contains(q);
   }
 
@@ -127,10 +123,7 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
     final cat = catById(_cat);
     final items = q.isEmpty
         ? paletteFor(_cat, functions: _userFns)
-        : [
-            for (final c in blockCats)
-              ...paletteFor(c.id, functions: _userFns).where((i) => _matches(i, q)),
-          ];
+        : [for (final c in blockCats) ...paletteFor(c.id, functions: _userFns).where((i) => _matches(i, q))];
     return Container(
       color: const Color(0xFF1B1D23),
       child: Column(
@@ -145,7 +138,7 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Найти блок…',
+                  hintText: tr('palette.findABlock'),
                   prefixIcon: const Icon(Icons.search, size: 16),
                   prefixIconConstraints: const BoxConstraints(minWidth: 32),
                   suffixIcon: q.isEmpty
@@ -176,7 +169,7 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
                 ],
                 Expanded(
                   child: Text(
-                    q.isEmpty ? cat.title : 'Найдено: ${items.length}',
+                    q.isEmpty ? cat.title : tr('palette.found', {'arg0': items.length}),
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -184,11 +177,10 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
             ),
           ),
           if (q.isEmpty && _cat == 'funcs' && items.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
               child: Text(
-                'Здесь появятся ваши функции. Создайте функцию блоком «функция» в «Управлении» — '
-                'и её можно будет вызывать отсюда.',
+                tr('palette.yourFunctionsWillAppearHere'),
                 style: TextStyle(fontSize: 12.5, color: _muted, height: 1.4),
               ),
             ),
@@ -198,7 +190,7 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
               child: OutlinedButton.icon(
                 onPressed: _editable ? _insertCode : null,
                 icon: const Icon(Icons.code, size: 16),
-                label: const Text('Вставить код…'),
+                label: Text(tr('palette.insertCode')),
               ),
             ),
           Expanded(
@@ -220,7 +212,7 @@ extension _BlocksEditorStatePalette on _BlocksEditorState {
   Future<void> _insertCode() async {
     final res = await _askCode(
       context,
-      title: 'Вставить код',
+      title: tr('palette.insertCode574'),
       initial: '',
       multiline: true,
       validate: codeError,

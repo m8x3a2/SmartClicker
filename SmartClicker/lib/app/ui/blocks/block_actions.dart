@@ -124,7 +124,10 @@ extension _BlocksEditorStateBlockActions on _BlocksEditorState {
     final doc = _doc;
     if (doc == null) return;
     Clipboard.setData(ClipboardData(text: generateNodes([n], unit: doc.unit)));
-    widget.host.notify?.call(cut ? 'Вырезано' : 'Скопировано', 'Код блока в буфере обмена');
+    widget.host.notify?.call(
+      cut ? tr('block_actions.cut') : tr('block_actions.copied'),
+      tr('block_actions.blockCodeCopiedToThe'),
+    );
     if (cut) _deletePath(doc.pathOf(n));
   }
 
@@ -137,7 +140,10 @@ extension _BlocksEditorStateBlockActions on _BlocksEditorState {
     try {
       nodes = parseSnippet(text);
     } on Object {
-      widget.host.notify?.call('Не вставлено', 'В буфере обмена не код скрипта (в нём ошибка)');
+      widget.host.notify?.call(
+        tr('block_actions.cannotPaste'),
+        tr('block_actions.clipboardContentsAreNotValid'),
+      );
       return;
     }
     _insertAtSelection(nodes);

@@ -1,6 +1,8 @@
 // «Настройки от ИИ»: paste the JSON a neural network wrote, see what will
 // change (risky ones in red), apply only after confirming.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -55,7 +57,7 @@ class _AiSettingsDialogState extends State<_AiSettingsDialog> {
     final plan = _plan;
     final changes = plan?.changes ?? const <SettingChange>[];
     return AlertDialog(
-      title: const Text('Настройки от нейросети'),
+      title: Text(tr('ai_settings_dialog.settingsFromAi')),
       content: SizedBox(
         width: 640,
         child: SingleChildScrollView(
@@ -63,10 +65,8 @@ class _AiSettingsDialogState extends State<_AiSettingsDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Вставьте JSON, который написала нейросеть, например {"runDelaySec": 5, "showClicks": true}. '
-                'Ничего не изменится, пока вы не нажмёте «Применить». Список настроек и их ключей есть в промпте '
-                'для ИИ (Справка → «Скопировать промпт для ИИ»).',
+              Text(
+                tr('ai_settings_dialog.pasteAJsonObjectAnd'),
                 style: TextStyle(color: mutedText, fontSize: 12.5),
               ),
               const SizedBox(height: 10),
@@ -75,27 +75,35 @@ class _AiSettingsDialogState extends State<_AiSettingsDialog> {
                 minLines: 4,
                 maxLines: 10,
                 style: const TextStyle(fontFamily: 'Consolas', fontSize: 13),
-                decoration: const InputDecoration(border: OutlineInputBorder(), hintText: '{"runDelaySec": 5}'),
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  hintText: '{"runDelaySec": 5}',
+                ),
                 onChanged: (_) => setState(() => _plan = null),
               ),
               const SizedBox(height: 8),
-              Row(children: [
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.content_paste),
-                  label: const Text('Вставить из буфера'),
-                  onPressed: _paste,
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(onPressed: _check, child: const Text('Показать, что изменится')),
-              ]),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.content_paste),
+                    label: Text(tr('ai_settings_dialog.pasteFromClipboard')),
+                    onPressed: _paste,
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(onPressed: _check, child: Text(tr('ai_settings_dialog.previewChanges'))),
+                ],
+              ),
               if (plan != null) ...[
                 const SizedBox(height: 12),
                 if (plan.error != null)
                   Text(plan.error!, style: const TextStyle(color: Color(0xFFE5484D)))
                 else if (changes.isEmpty)
-                  const Text('Ничего не изменится: все значения уже такие.')
+                  Text(tr('ai_settings_dialog.allValuesAlreadyMatch'))
                 else ...[
-                  Text('Изменится (${changes.length}):', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                    tr('ai_settings_dialog.changes', {'arg0': changes.length}),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   for (final c in changes)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -105,16 +113,17 @@ class _AiSettingsDialogState extends State<_AiSettingsDialog> {
                       ),
                     ),
                   if (changes.any((c) => c.risky))
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 6),
-                      child: Text('Красным — то, что влияет на безопасность (выключение компьютера, защита, '
-                          'запуск извне, остановка). Проверьте, что вы этого хотите.',
-                          style: TextStyle(color: mutedText, fontSize: 12)),
+                      child: Text(
+                        tr('ai_settings_dialog.redIndicatesSettingsThatAffect'),
+                        style: TextStyle(color: mutedText, fontSize: 12),
+                      ),
                     ),
                 ],
                 if (plan.skipped.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  const Text('Пропущено:', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text(tr('ai_settings_dialog.skipped'), style: TextStyle(fontWeight: FontWeight.w600)),
                   for (final e in plan.skipped.entries)
                     Text('• ${e.key}: ${e.value}', style: const TextStyle(color: mutedText)),
                 ],
@@ -124,10 +133,14 @@ class _AiSettingsDialogState extends State<_AiSettingsDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('autorun_screen.cancel'))),
         FilledButton(
           onPressed: changes.isEmpty ? null : _apply,
-          child: Text(changes.isEmpty ? 'Применить' : 'Применить (${changes.length})'),
+          child: Text(
+            changes.isEmpty
+                ? tr('block_menus.apply')
+                : tr('ai_settings_dialog.apply', {'arg0': changes.length}),
+          ),
         ),
       ],
     );

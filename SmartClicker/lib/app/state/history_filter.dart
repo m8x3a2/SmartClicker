@@ -2,47 +2,47 @@
 // started and text (error, script, log), and the order. Pure logic: the
 // «История → Запуски» tab only shows the result.
 
+import '../l10n/l10n.dart';
 import 'app_controller.dart';
 
 enum HistoryPeriod { all, today, yesterday, week, days }
 
 enum HistorySort { newest, oldest, longest }
 
-const historyPeriodLabels = {
-  HistoryPeriod.all: 'всё время',
-  HistoryPeriod.today: 'сегодня',
-  HistoryPeriod.yesterday: 'вчера',
-  HistoryPeriod.week: '7 дней',
-  HistoryPeriod.days: 'с … по …',
+Map<HistoryPeriod, String> get historyPeriodLabels => {
+  HistoryPeriod.all: tr('history_filter.allTime'),
+  HistoryPeriod.today: tr('history_filter.today'),
+  HistoryPeriod.yesterday: tr('history_filter.yesterday'),
+  HistoryPeriod.week: tr('history_filter.lastDays'),
+  HistoryPeriod.days: tr('history_filter.dateRange'),
 };
 
-const historySortLabels = {
-  HistorySort.newest: 'сначала новые',
-  HistorySort.oldest: 'сначала старые',
-  HistorySort.longest: 'самые долгие',
+Map<HistorySort, String> get historySortLabels => {
+  HistorySort.newest: tr('history_filter.newestFirst'),
+  HistorySort.oldest: tr('history_filter.oldestFirst'),
+  HistorySort.longest: tr('history_filter.longestFirst'),
 };
 
 /// Results as the filter groups them.
-const historyResultLabels = {
-  'ok': 'успешно',
-  'error': 'с ошибкой',
-  'stopped': 'остановлен',
-  'other': 'прерван, лимит, не отвечал, сторож',
+Map<String, String> get historyResultLabels => {
+  'ok': tr('history_filter.succeeded'),
+  'error': tr('history_filter.failed'),
+  'stopped': tr('app_controller.stopped'),
+  'other': tr('history_filter.interruptedLimitUnresponsiveOrWatchdog'),
 };
 
-String historyResultOf(String status) =>
-    const {'ok', 'error', 'stopped'}.contains(status) ? status : 'other';
+String historyResultOf(String status) => const {'ok', 'error', 'stopped'}.contains(status) ? status : 'other';
 
 /// How a run was started, as the filter groups it.
-const historyViaLabels = {
-  'manual': 'вручную (кнопка, мини-панель, трей)',
-  'key': 'клавишей',
-  'schedule': 'по расписанию',
-  'autorun': 'по программе',
-  'file': 'по файлу',
-  'external': 'извне (--run)',
-  'restart': 'перезапуск после ошибки',
-  'guard': 'сторож (после вылета программы)',
+Map<String, String> get historyViaLabels => {
+  'manual': tr('history_filter.manualButtonMiniPanelOr'),
+  'key': tr('app_controller.shortcut'),
+  'schedule': tr('app_controller.schedule'),
+  'autorun': tr('app_controller.program'),
+  'file': tr('app_controller.file'),
+  'external': tr('app_controller.externalRun'),
+  'restart': tr('app_controller.retryAfterError'),
+  'guard': tr('app_controller.watchdogRestart'),
 };
 
 String historyViaOf(String via) => const {'mini', 'tray'}.contains(via) ? 'manual' : via;
@@ -112,7 +112,7 @@ class HistoryFilter {
             (result == null || historyResultOf(r.status) == result) &&
             (via == null || historyViaOf(r.via) == via) &&
             (q.isEmpty || _matches(r, q, logText)))
-          r
+          r,
     ];
     switch (sort) {
       case HistorySort.newest:
@@ -154,8 +154,8 @@ int errorLineOf(RunRecord r) => errorPlaceOf(r).line;
 /// connected with use / ran with run_script) and the line (0 — unknown).
 ({String script, int line}) errorPlaceOf(RunRecord r) {
   final e = r.error ?? '';
-  final other = RegExp(r'^\[(.+?)\] строка (\d+):').firstMatch(e);
+  final other = RegExp(r'^\[(.+?)\] (?:строка|line) (\d+):').firstMatch(e);
   if (other != null) return (script: other[1]!, line: int.parse(other[2]!));
-  final m = RegExp(r'^Строка (\d+):').firstMatch(e);
+  final m = RegExp(r'^(?:Строка|Line) (\d+):').firstMatch(e);
   return (script: r.script, line: m == null ? 0 : int.parse(m[1]!));
 }

@@ -43,25 +43,26 @@ extension ScriptRuntimeBuiltinsCompare on ScriptRuntime {
     final a = _area();
     final n = c.args.length;
     if (n == 2 || n == 4 || n > 5) {
-      c.fail('$what: после картинки — место x, y (или x, y, ширина, высота), например $what("кнопка", 820, 400)');
+      c.fail(tr('compare.specifyXAndYAfter', {'arg0': what, 'arg1': what}));
     }
     Bitmap img;
     Rect4 r;
     if (first is Map && first['snapshot'] is int) {
       final s = _snapshots[first['snapshot']];
-      if (s == null) c.fail('$what: снимок устарел — сделайте его заново командой snapshot(...)');
+      if (s == null) c.fail(tr('compare.snapshotExpiredTakeAnotherWith', {'arg0': what}));
       img = s.img;
       r = s.r;
     } else if (first is String) {
       img = _image(c, first, what);
       final o = n >= 3 ? null : _imageOrigin(first);
       if (n < 3 && o == null) {
-        c.fail('$what: неизвестно, где была картинка "$first" (её вырезали не в SmartClicker или раньше) — '
-            'укажите место: $what("$first", x, y)');
+        c.fail(
+          tr('compare.unknownLocationOfSpecifyX', {'arg0': what, 'arg1': first, 'arg2': what, 'arg3': first}),
+        );
       }
       r = (x: o?.x ?? 0, y: o?.y ?? 0, w: img.w, h: img.h);
     } else {
-      c.fail('$what: первый аргумент — имя картинки ("кнопка") или снимок из snapshot(...)');
+      c.fail(tr('compare.expectedAnImageNameOr', {'arg0': what}));
     }
     if (n >= 3) {
       r = (x: _coord(c, c.arg(1), true, a, what), y: _coord(c, c.arg(2), false, a, what), w: r.w, h: r.h);
@@ -69,9 +70,15 @@ extension ScriptRuntimeBuiltinsCompare on ScriptRuntime {
     if (n == 5) {
       final w = _size(c, c.arg(3), true, a, what), h = _size(c, c.arg(4), false, a, what);
       if (w != img.w || h != img.h) {
-        c.fail('$what: картинка ${img.w} × ${img.h} px, а область $w × $h — сравнивается область '
-            'размером с картинку. Если картинка могла стать крупнее или мельче, ищите её: '
-            'find_image("…", x, y, w, h, scale: "auto")');
+        c.fail(
+          tr('compare.imageSizePxDiffersFrom', {
+            'arg0': what,
+            'arg1': img.w,
+            'arg2': img.h,
+            'arg3': w,
+            'arg4': h,
+          }),
+        );
       }
     }
     final now = backend.capture(r.x, r.y, r.w, r.h);

@@ -2,92 +2,94 @@
 // checked against the known keys and turned into a list of changes the user
 // confirms before anything is saved. Also the list of keys for the help.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 
 import 'settings.dart';
 
 /// Keys a neural network may change, with their names on the settings page.
 /// Not here: the look of the window, keys of single scripts, the reset word.
-const settingLabels = <String, String>{
+Map<String, String> get settingLabels => <String, String>{
   // Общее
-  'recPercent': 'Формат координат: проценты (true) или пиксели (false)',
-  'showClicks': 'Показывать место клика на экране',
-  'clickMarkShape': 'Вид отметки клика: "dot", "ring", "cross"',
-  'clickMarkColor': 'Цвет отметки клика (число 0xRRGGBB, например 15026253)',
-  'clickMarkSize': 'Размер отметки клика, px',
-  'pickFromWindow': '«Взять координаты кликом» от окна (with_window)',
-  'pickFreeze': 'Стоп-кадр при выборе точки и области',
-  'markColor': 'Цвет точек-ориентиров (0xRRGGBB)',
-  'markSize': 'Размер точек-ориентиров, px',
+  'recPercent': tr('settings_patch.coordinatesInPercentagesTrueOr'),
+  'showClicks': tr('settings_screen.showClickLocation'),
+  'clickMarkShape': tr('settings_patch.markerShapeDotRingOr'),
+  'clickMarkColor': tr('settings_patch.markerColorAsAXrrggbb'),
+  'clickMarkSize': tr('settings_patch.markerSizeInPixels'),
+  'pickFromWindow': tr('settings_patch.pickCoordinatesRelativeToThe'),
+  'pickFreeze': tr('settings_patch.freezeScreenDuringSelection'),
+  'markColor': tr('settings_patch.pointMarkerColorXrrggbb'),
+  'markSize': tr('settings_patch.pointMarkerSizeInPixels'),
   // Редактор
-  'hintTyping': 'Подсказки команд при наборе',
-  'hintHover': 'Пояснения при наведении мыши',
-  'codeWrap': 'Переносить длинные строки кода (иначе прокрутка вбок)',
+  'hintTyping': tr('settings_screen.suggestCommandsAsIType'),
+  'hintHover': tr('settings_screen.showHintsOnHover'),
+  'codeWrap': tr('settings_patch.wrapLongLinesInThe'),
   // Мини-панель и трей
-  'miniKey': 'Клавиша: свернуть в мини-панель / развернуть',
-  'miniOnRun': 'Сворачивать в мини-панель на время работы скрипта',
-  'trayOnMinimize': 'Сворачивать в трей',
-  'trayOnClose': 'Закрывать в трей',
-  'autostartTray': 'При запуске с Windows сразу сворачивать в трей',
-  'autostartDelaySec': 'Автоматика после запуска с Windows ждёт, с',
+  'miniKey': tr('settings_patch.toggleMiniPanelShortcut'),
+  'miniOnRun': tr('settings_patch.useMiniPanelDuringScript'),
+  'trayOnMinimize': tr('settings_screen.minimizeToTray'),
+  'trayOnClose': tr('settings_screen.closeToTray'),
+  'autostartTray': tr('settings_patch.startInTrayAtWindows'),
+  'autostartDelaySec': tr('settings_screen.delayAutomationAfterSignIn'),
   // Буфер
-  'clipHistory': 'История буфера обмена',
-  'clipMaxItems': 'История буфера: сколько записей хранить',
-  'clipMaxMb': 'История буфера: сколько мегабайт хранить',
-  'clipKey': 'Клавиша истории буфера',
-  'clipOneByOne': 'Буфер: вставлять по очереди',
+  'clipHistory': tr('settings_patch.clipboardHistory'),
+  'clipMaxItems': tr('settings_patch.maximumClipboardEntries'),
+  'clipMaxMb': tr('settings_patch.clipboardHistoryLimitInMb'),
+  'clipKey': tr('settings_patch.clipboardHistoryShortcut'),
+  'clipOneByOne': tr('settings_patch.pasteInSequence'),
   // Папка с данными
-  'autoBackup': 'Каждый день — резервная копия',
-  'autoBackupKeep': 'Хранить ежедневных копий',
-  'versionsKeep': 'Прошлых версий каждого скрипта',
+  'autoBackup': tr('settings_patch.dailyBackup'),
+  'autoBackupKeep': tr('settings_screen.dailyBackupsToKeep'),
+  'versionsKeep': tr('settings_screen.versionsPerScript'),
   // Горячие клавиши
-  'stopKey': 'Аварийная остановка (клавиша)',
-  'stopKey2': 'Ещё одна клавиша остановки',
-  'cornerStop': 'Остановка: увести мышь в угол экрана',
-  'pauseKey': 'Пауза / продолжить (клавиша)',
-  'recordKey': 'Начать / остановить запись (клавиша)',
-  'pickKey': 'Вставить точку под курсором (клавиша)',
-  'ghostKey': 'Призрак (клавиша)',
-  'markKey': 'Точка-ориентир под курсором (клавиша)',
-  'runKey': 'Запустить открытый скрипт (клавиша)',
-  'holdBackHotkeys': 'Не пропускать горячие клавиши в другие программы',
+  'stopKey': tr('settings_patch.emergencyStopShortcut'),
+  'stopKey2': tr('settings_screen.alternateStopKey'),
+  'cornerStop': tr('settings_screen.moveMouseToACorner'),
+  'pauseKey': tr('settings_patch.pauseOrResumeShortcut'),
+  'recordKey': tr('settings_patch.toggleRecordingShortcut'),
+  'pickKey': tr('settings_patch.insertPointShortcut'),
+  'ghostKey': tr('settings_patch.ghostModeShortcut'),
+  'markKey': tr('settings_patch.pointMarkerShortcut'),
+  'runKey': tr('settings_patch.runCurrentScriptShortcut'),
+  'holdBackHotkeys': tr('settings_patch.blockShortcutsInOtherApplications'),
   // Запуск
-  'runDelaySec': 'Отсчёт перед запуском, с',
-  'maxRuntimeMin': 'Остановить скрипт через, мин (0 — без ограничения)',
-  'maxLoops': 'Остановить после N повторений циклов (0 — без ограничения)',
-  'checkBeforeRun': 'Проверять скрипт перед запуском',
-  'restartOnError': 'Перезапускать после ошибки, раз подряд',
-  'restartDelaySec': 'Пауза перед перезапуском, с',
-  'watchdogMin': 'Сторожевой таймер, мин (0 — выключен)',
-  'actionDelayMs': 'Пауза после каждого действия, мс',
-  'slowRunMs': '«Запустить замедленно»: пауза перед строкой, мс',
-  'allowPower': 'Разрешить скриптам выключать компьютер',
-  'selfProtect': 'Защита от самоуничтожения',
-  'allowExternalRun': 'Разрешить запуск скриптов извне (--run)',
-  'stateFile': 'Писать состояние скрипта в files\\state.json',
-  'dryRun': 'Тест без кликов (все запуски только показывают действия)',
+  'runDelaySec': tr('settings_screen.countdownBeforeRunS'),
+  'maxRuntimeMin': tr('settings_patch.timeLimitInMinutesUnlimited'),
+  'maxLoops': tr('settings_patch.maximumIterationsUnlimited'),
+  'checkBeforeRun': tr('settings_screen.checkScriptBeforeRunning'),
+  'restartOnError': tr('settings_screen.consecutiveRetriesAfterErrors'),
+  'restartDelaySec': tr('settings_screen.delayBeforeRetryS'),
+  'watchdogMin': tr('settings_patch.watchdogInMinutesDisabled'),
+  'actionDelayMs': tr('settings_screen.delayAfterEveryActionMs'),
+  'slowRunMs': tr('settings_screen.slowRunDelayPerLine'),
+  'allowPower': tr('settings_screen.allowScriptsToShutDown'),
+  'selfProtect': tr('settings_screen.systemSafeguards'),
+  'allowExternalRun': tr('settings_patch.allowExternalRunsRun'),
+  'stateFile': tr('settings_patch.writeStatusToFilesState'),
+  'dryRun': tr('settings_patch.dryRunForAllScripts'),
   // Запись
-  'recordDelaySec': 'Отсчёт перед записью, с',
-  'recMode': 'Что записывать от мыши: "clicks", "hover", "full"',
-  'recDwellMs': 'Считать остановкой курсора, мс',
-  'recWindow': 'Привязывать запись к окнам',
-  'recRequireWindow': 'Запись: клики только в своё окно',
-  'recText': 'Записывать набранный текст как type()',
-  'recSystemKeys': 'Записывать системные сочетания',
-  'recSmart': 'Умные паузы при записи',
+  'recordDelaySec': tr('settings_screen.recordingCountdownS'),
+  'recMode': tr('settings_patch.mouseRecordingModeClicksHover'),
+  'recDwellMs': tr('settings_patch.cursorStopThresholdInMs'),
+  'recWindow': tr('settings_screen.linkRecordingsToWindows'),
+  'recRequireWindow': tr('settings_patch.restrictRecordedClicksToThe'),
+  'recText': tr('settings_patch.recordTypingWithType'),
+  'recSystemKeys': tr('settings_screen.recordSystemShortcuts'),
+  'recSmart': tr('settings_patch.smartRecordingDelays'),
   // Человекоподобное поведение
-  'human': 'Плавные движения мыши',
-  'clickOffset': 'Разброс кликов, ± px',
-  'timeJitterPct': 'Разброс пауз wait, ± %',
-  'typeDelayMs': 'Пауза между буквами type(), мс',
+  'human': tr('quick_settings.smoothMouseMovement'),
+  'clickOffset': tr('settings_screen.clickOffsetPx'),
+  'timeJitterPct': tr('settings_screen.waitJitter'),
+  'typeDelayMs': tr('settings_patch.typingDelayInMs'),
   // Логи
-  'saveLogs': 'Сохранять лог каждого запуска в файл',
-  'saveReports': 'При ошибке сохранять отчёт',
-  'historySize': 'Хранить записей истории',
-  'historyKeepSource': 'Хранить в истории текст скрипта',
-  'toastSec': 'Показывать плашку, с',
+  'saveLogs': tr('settings_screen.saveALogForEach'),
+  'saveReports': tr('settings_patch.saveErrorReports'),
+  'historySize': tr('settings_screen.historyEntriesToKeep'),
+  'historyKeepSource': tr('settings_screen.storeScriptSourceInHistory'),
+  'toastSec': tr('settings_screen.notificationDurationS'),
   // Распознавание
-  'ocrEngine': 'Распознавание текста: "paddle" (точное) или "windows" (быстрое)',
+  'ocrEngine': tr('settings_patch.ocrEnginePaddleAccurateOr'),
 };
 
 /// Changes that make the computer less protected: shown in red.
@@ -104,8 +106,10 @@ class SettingChange {
 /// What a piece of JSON would do to [current]: the new settings, the
 /// changes, keys that were skipped (unknown or not allowed, or a value of
 /// the wrong kind) with the reason, or an error when it is not JSON.
-({Settings? result, List<SettingChange> changes, Map<String, String> skipped, String? error})
-    settingsPatch(Settings current, String text) {
+({Settings? result, List<SettingChange> changes, Map<String, String> skipped, String? error}) settingsPatch(
+  Settings current,
+  String text,
+) {
   var t = text.trim();
   // a neural network often wraps it: ```json … ```
   final fence = RegExp(r'^```[a-zA-Z]*\s*([\s\S]*?)\s*```$').firstMatch(t);
@@ -114,10 +118,20 @@ class SettingChange {
   try {
     json = jsonDecode(t);
   } catch (_) {
-    return (result: null, changes: const [], skipped: const {}, error: 'Это не JSON. Нужно вида {"runDelaySec": 5}');
+    return (
+      result: null,
+      changes: const [],
+      skipped: const {},
+      error: tr('settings_patch.invalidJsonTryRundelaysec'),
+    );
   }
   if (json is! Map) {
-    return (result: null, changes: const [], skipped: const {}, error: 'Нужен объект в фигурных скобках: {"ключ": значение}');
+    return (
+      result: null,
+      changes: const [],
+      skipped: const {},
+      error: tr('settings_patch.expectedAnObjectSuchAs'),
+    );
   }
   final before = current.toJson();
   final skipped = <String, String>{};
@@ -125,7 +139,9 @@ class SettingChange {
   for (final e in json.entries) {
     final k = '${e.key}';
     if (!settingLabels.containsKey(k)) {
-      skipped[k] = before.containsKey(k) ? 'эту настройку так не меняют' : 'нет такой настройки';
+      skipped[k] = before.containsKey(k)
+          ? tr('settings_patch.cannotChangeThisOptionHere')
+          : tr('settings_patch.unknownSetting');
       continue;
     }
     patch[k] = e.value;
@@ -138,11 +154,16 @@ class SettingChange {
   for (final k in patch.keys) {
     final was = before[k], now = after[k];
     if (jsonEncode(was) == jsonEncode(now)) {
-      if (jsonEncode(patch[k]) != jsonEncode(was)) skipped[k] = 'неверное значение: ${jsonEncode(patch[k])}';
+      if (jsonEncode(patch[k]) != jsonEncode(was)) {
+        skipped[k] = tr('settings_patch.invalidValue', {'arg0': jsonEncode(patch[k])});
+      }
       continue;
     }
     if (jsonEncode(now) != jsonEncode(patch[k])) {
-      skipped[k] = 'неверное значение: ${jsonEncode(patch[k])} (будет ${jsonEncode(now)})';
+      skipped[k] = tr('settings_patch.invalidValueWouldBecome', {
+        'arg0': jsonEncode(patch[k]),
+        'arg1': jsonEncode(now),
+      });
     }
     changes.add(SettingChange(k, settingLabels[k]!, was, now));
   }
@@ -152,5 +173,8 @@ class SettingChange {
 /// The keys for the help (and so for a neural network): "key — name: now".
 String settingsKeysText(Settings s) {
   final j = s.toJson();
-  return [for (final e in settingLabels.entries) '  ${e.key} — ${e.value} (сейчас ${jsonEncode(j[e.key])})'].join('\n');
+  return [
+    for (final e in settingLabels.entries)
+      tr('settings_patch.currently', {'arg0': e.key, 'arg1': e.value, 'arg2': jsonEncode(j[e.key])}),
+  ].join('\n');
 }

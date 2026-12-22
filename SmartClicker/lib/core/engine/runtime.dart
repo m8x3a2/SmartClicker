@@ -1,6 +1,8 @@
 // ScriptRuntime: the environment of a running script (pause, stop, limits,
 // breakpoints). Built-in functions are registered from builtins/.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -63,9 +65,7 @@ class ScriptRuntime implements Host {
   int _stepLine = -1;
 
   /// Lines of the main script to pause at.
-  late Set<int> breakpoints = {
-    ...((cfg['breaks'] as List?) ?? const []).whereType<int>()
-  };
+  late Set<int> breakpoints = {...((cfg['breaks'] as List?) ?? const []).whereType<int>()};
 
   /// Send the values of variables while running (the panel is open).
   late bool watch = cfg['watch'] == true;
@@ -73,9 +73,7 @@ class ScriptRuntime implements Host {
 
   /// show(): what is shown now; variables pinned in the «Переменные» tab.
   final Map<String, String> _shown = {};
-  late final List<String> pinnedVars = [
-    ...((cfg['pin'] as List?) ?? const []).map((e) => '$e'),
-  ];
+  late final List<String> pinnedVars = [...((cfg['pin'] as List?) ?? const []).map((e) => '$e')];
   final Stopwatch _pinSw = Stopwatch()..start();
   String _sentVars = '';
   Set<String> _engineNames = const {};
@@ -179,8 +177,7 @@ class ScriptRuntime implements Host {
   String _clipBefore = '';
   final Stopwatch _clipSw = Stopwatch();
 
-  ScriptRuntime(this.backend, this.cfg, this.emit, {math.Random? random})
-      : rng = random ?? math.Random() {
+  ScriptRuntime(this.backend, this.cfg, this.emit, {math.Random? random}) : rng = random ?? math.Random() {
     _registerAll();
     _engineNames = interp.globals.vars.keys.toSet();
   }
@@ -193,9 +190,15 @@ class ScriptRuntime implements Host {
     if (v is String) {
       s = stringify(v, quote: true);
     } else if (v is List && v.length > 30) {
-      s = '[${v.take(30).map((e) => stringify(e, quote: true)).join(', ')}, … всего ${v.length}]';
+      s = tr('runtime.total', {
+        'arg0': v.take(30).map((e) => stringify(e, quote: true)).join(', '),
+        'arg1': v.length,
+      });
     } else if (v is Map && v.length > 30) {
-      s = '{${v.entries.take(30).map((e) => '${e.key}: ${stringify(e.value, quote: true)}').join(', ')}, … всего ${v.length}}';
+      s = tr('runtime.total2086', {
+        'arg0': v.entries.take(30).map((e) => '${e.key}: ${stringify(e.value, quote: true)}').join(', '),
+        'arg1': v.length,
+      });
     } else {
       s = stringify(v);
     }
@@ -217,12 +220,7 @@ class ScriptRuntime implements Host {
         if (v is UserFn || v is Builtin) continue;
         if (global && _engineNames.contains(en.key)) continue;
         if (!seen.add(en.key)) continue; // hidden by an inner variable
-        rows.add({
-          'n': en.key,
-          'v': preview(v),
-          't': typeName(v),
-          's': global ? '' : (frame ?? 'блок'),
-        });
+        rows.add({'n': en.key, 'v': preview(v), 't': typeName(v), 's': global ? '' : (frame ?? '<block>')});
       }
     }
     return rows;
@@ -267,11 +265,11 @@ class ScriptRuntime implements Host {
       script = e.script;
     } on ThrowSignal catch (e) {
       status = 'error';
-      error = 'Необработанное исключение: ${stringify(e.value)}';
+      error = tr('runtime.unhandledException', {'arg0': stringify(e.value)});
       line = e.line;
     } catch (e, st) {
       status = 'error';
-      error = 'Внутренняя ошибка: $e\n$st';
+      error = tr('runtime.internalError', {'arg0': e, 'arg1': st});
       line = _line;
     } finally {
       releaseAll();
@@ -327,18 +325,15 @@ class ScriptRuntime implements Host {
     if (stopRequested) throw const StopSignal();
     if (maxRuntimeMs > 0 && _total.elapsedMilliseconds > maxRuntimeMs) {
       throw LimitSignal(
-          'Сработал лимит времени: ${(maxRuntimeMs / 60000).toStringAsFixed(1)} мин');
+        tr('runtime.timeLimitReachedMin', {'arg0': (maxRuntimeMs / 60000).toStringAsFixed(1)}),
+      );
     }
     if (watchdogMs > 0 && _explicitWait == 0 && _idle.elapsedMilliseconds > watchdogMs) {
       final min = watchdogMs / 60000;
       final span = watchdogMs < 60000
-          ? '${(watchdogMs / 1000).round()} с'
-          : '${min == min.roundToDouble() ? min.round() : min.toStringAsFixed(1)} мин';
-      throw ScriptError(
-          'Сторожевой таймер: $span '
-          'без единого действия — похоже, скрипт завис (ждёт то, что не появится). '
-          'Настройки → Запуск → «Сторожевой таймер» или set_option("watchdog", …)',
-          _line);
+          ? tr('app_controller.s', {'arg0': (watchdogMs / 1000).round()})
+          : tr('safety.min', {'arg0': min == min.roundToDouble() ? min.round() : min.toStringAsFixed(1)});
+      throw ScriptError(tr('runtime.watchdogTimeoutAfterWithoutActions', {'arg0': span}), _line);
     }
   }
 
@@ -392,9 +387,7 @@ class ScriptRuntime implements Host {
       _yield.reset();
       _checkLimits();
     }
-    if ((stepping || breakpoints.contains(line)) &&
-        !_foreign &&
-        line != _stepLine) {
+    if ((stepping || breakpoints.contains(line)) && !_foreign && line != _stepLine) {
       _stepLine = line;
       paused = true;
       _sentLine = line;
@@ -432,7 +425,7 @@ class ScriptRuntime implements Host {
     _stepLine = -1; // a loop body on one line still stops on every pass
     _slowLine = -1;
     if (maxLoops > 0 && _loops > maxLoops) {
-      throw LimitSignal('Сработал лимит циклов: $maxLoops повторений');
+      throw LimitSignal(tr('runtime.loopLimitReachedIterations', {'arg0': maxLoops}));
     }
   }
 
@@ -482,8 +475,7 @@ class ScriptRuntime implements Host {
   final Map<int, ({Rect4 r, Bitmap img})> _snapshots = {};
   int _snapshotSeq = 0;
 
-  static String hex(int rgb) =>
-      '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  static String hex(int rgb) => '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
   static int colorDiff(int a, int b) {
     final dr = ((a >> 16) & 0xFF) - ((b >> 16) & 0xFF);
@@ -498,8 +490,7 @@ class ScriptRuntime implements Host {
     final b = Builtin(name, _timed(name, fn));
     interp.define(name, b);
     // snake_case -> camelCase alias, so JS-style names work too.
-    final camel = name.replaceAllMapped(
-        RegExp(r'_([a-z])'), (m) => m.group(1)!.toUpperCase());
+    final camel = name.replaceAllMapped(RegExp(r'_([a-z])'), (m) => m.group(1)!.toUpperCase());
     if (camel != name) interp.define(camel, b);
     for (final a in aliases) {
       interp.define(a, b);

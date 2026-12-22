@@ -8,10 +8,12 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
       final keys = _combo(c, spec);
       final hold = _nOr(c, c.opt('hold'), humanMode ? 35 + rng.nextInt(60) : 20, 'hold');
       final count = _nOr(c, c.opt('count'), 1, 'count').round();
-      if (!await _guardInput('клавиша $spec${count > 1 ? ' ×$count' : ''}')) return null;
+      if (!await _guardInput(tr('keyboard.key', {'arg0': spec, 'arg1': count > 1 ? ' ×$count' : ''}))) {
+        return null;
+      }
       for (var i = 0; i < count; i++) {
         if (i > 0) await this.sleep(humanMode ? 60 + rng.nextInt(60) : 40, jitter: false);
-        if (!_windowOk()) await _guardInput('восстановить окно для нажатия');
+        if (!_windowOk()) await _guardInput(tr('keyboard.restoreTargetWindowForInput'));
         try {
           for (final k in keys) {
             _key(k, true);
@@ -28,7 +30,7 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
 
     _def('key_down', (c) async {
       final keys = _combo(c, _s(c, c.arg(0, 'key'), 'key_down'));
-      if (!await _guardInput('зажать ${keys.join('+')}')) return null;
+      if (!await _guardInput(tr('keyboard.hold', {'arg0': keys.join('+')}))) return null;
       for (final k in keys) {
         _key(k, true);
       }
@@ -37,7 +39,7 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
 
     _def('key_up', (c) async {
       final keys = _combo(c, _s(c, c.arg(0, 'key'), 'key_up'));
-      if (!await _guardInput('отпустить ${keys.join('+')}')) return null;
+      if (!await _guardInput(tr('keyboard.release', {'arg0': keys.join('+')}))) return null;
       for (final k in keys.reversed) {
         _key(k, false);
       }
@@ -56,7 +58,7 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
       if (method == TypeMethod.keys && delay < 10) delay = 10;
       final shown = text.length > 40 ? '${text.substring(0, 40)}…' : text;
       final how = method == TypeMethod.auto ? '' : ' (${method.name})';
-      if (!await _guardInput('ввод текста "$shown"$how')) return null;
+      if (!await _guardInput(tr('keyboard.type', {'arg0': shown, 'arg1': how}))) return null;
       if (delay <= 0) {
         // All at once only as Unicode: real keys sent in a burst come out
         // wrong (Shift not yet applied: "мир1" for "мир!", checked in the
@@ -66,7 +68,7 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
       } else {
         for (final rune in text.runes) {
           if (!_windowOk()) {
-            await _guardInput('восстановить окно для продолжения ввода');
+            await _guardInput(tr('keyboard.restoreTargetWindowToResume'));
           }
           final ch = String.fromCharCode(rune);
           backend.typeText(ch, method: method);
@@ -83,14 +85,14 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
     _def('paste', (c) async {
       final text = stringify(c.arg(0, 'text'));
       final shown = text.length > 40 ? '${text.substring(0, 40)}…' : text;
-      if (!await _guardInput('вставка из буфера "$shown"')) return null;
+      if (!await _guardInput(tr('keyboard.paste', {'arg0': shown}))) return null;
       final restore = c.opt('restore') == null || truthy(c.opt('restore'));
       // A paste right after another one: the user's text is still pending.
       final before = _clipRestore != null ? _clipBefore : _readClipboard();
       _cancelClipboardRestore();
       backend.setClipboard(text);
       await this.sleep(50, jitter: false);
-      if (!_windowOk()) await _guardInput('восстановить окно для вставки');
+      if (!_windowOk()) await _guardInput(tr('clip.restoreTargetWindowForPaste'));
       try {
         _key('ctrl', true);
         _key('v', true);
@@ -113,7 +115,7 @@ extension ScriptRuntimeBuiltinsKeyboard on ScriptRuntime {
     for (final m in TypeMethod.values) {
       if (m.name == name) return m;
     }
-    c.fail('type: method может быть "auto", "keys" или "unicode", а не "$v"');
+    c.fail(tr('keyboard.typeExpectedAutoKeysOr', {'arg0': v}));
   }
 
   String? _readClipboard() {

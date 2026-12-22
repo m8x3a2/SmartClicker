@@ -1,9 +1,12 @@
 // Example scripts written on the first start (folder "Примеры").
 
+import '../../app/l10n/l10n.dart';
+import 'presets_en.dart';
 
-const examplesFolder = 'Примеры';
+String get examplesFolder => L10n.code == 'ru' ? 'Примеры' : 'Examples';
+Map<String, String> get exampleScripts => L10n.code == 'ru' ? _examples : englishExamples;
 
-const exampleScripts = <String, String>{
+const _examples = <String, String>{
   'Пример 1 - клики': '''// Простой пример: 5 кликов по центру экрана.
 // Запуск: кнопка ▶ (перед стартом есть отсчёт — успейте открыть нужное окно).
 // Стоп: F12, пауза: F8 (клавиши меняются в настройках).

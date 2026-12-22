@@ -1,6 +1,8 @@
 // Entry point: one copy of the program at a time, error journal, the app widget
 // and the dialog about unsaved scripts on exit.
 
+import 'app/l10n/l10n.dart';
+
 import 'dart:io';
 import 'dart:ui';
 
@@ -49,9 +51,11 @@ void main(List<String> args) {
   // open: they are read before the settings.
   final rescue = takeRescueFiles([exeDir(), paths.base]);
   final moved = rescue.reset
-      ? moveAside([paths.settingsFile, paths.scheduleFile, paths.autorunFile],
+      ? moveAside(
+          [paths.settingsFile, paths.scheduleFile, paths.autorunFile],
           '${paths.base}${Platform.pathSeparator}rescue${Platform.pathSeparator}'
-          '${DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-')}')
+          '${DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-')}',
+        )
       : const <String>[];
   FlutterError.onError = (d) {
     FlutterError.presentError(d);
@@ -61,13 +65,15 @@ void main(List<String> args) {
     ErrorJournal.record(e, s);
     return true;
   };
-  runApp(SmartClickerApp(
-    startedWithWindows: args.contains(autostartArg),
-    safe: args.contains(safeArg),
-    rescue: rescue,
-    resetMoved: moved,
-    request: request,
-  ));
+  runApp(
+    SmartClickerApp(
+      startedWithWindows: args.contains(autostartArg),
+      safe: args.contains(safeArg),
+      rescue: rescue,
+      resetMoved: moved,
+      request: request,
+    ),
+  );
 }
 
 class SmartClickerApp extends StatefulWidget {
@@ -81,13 +87,14 @@ class SmartClickerApp extends StatefulWidget {
 
   /// `--run` / `--stop` given to this very copy.
   final Map<String, Object?>? request;
-  const SmartClickerApp(
-      {super.key,
-      this.startedWithWindows = false,
-      this.safe = false,
-      this.rescue,
-      this.resetMoved = const [],
-      this.request});
+  const SmartClickerApp({
+    super.key,
+    this.startedWithWindows = false,
+    this.safe = false,
+    this.rescue,
+    this.resetMoved = const [],
+    this.request,
+  });
 
   @override
   State<SmartClickerApp> createState() => _SmartClickerAppState();
@@ -99,8 +106,7 @@ class _SmartClickerAppState extends State<SmartClickerApp> {
     ..beginStart(safeArg: widget.safe, rescue: widget.rescue, resetMoved: widget.resetMoved)
     ..maybeQueue(widget.request);
   final _nav = GlobalKey<NavigatorState>();
-  late final AppLifecycleListener _lifecycle =
-      AppLifecycleListener(onExitRequested: _onExitRequested);
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onExitRequested: _onExitRequested);
 
   @override
   void initState() {
@@ -152,13 +158,11 @@ class _SmartClickerAppState extends State<SmartClickerApp> {
         context: ctx,
         barrierDismissible: false,
         builder: (c) => AlertDialog(
-          title: const Text('Скрипт ещё работает'),
-          content: Text('«$running» сейчас выполняется (может быть, ждёт нужного времени). '
-              'Если закрыть программу, он остановится, а в истории запуск будет отмечен как '
-              '«прерван: программа закрыта».'),
+          title: Text(tr('main.scriptStillRunning')),
+          content: Text(tr('main.closingSmartclickerWillStopAnd', {'arg0': running})),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Не закрывать')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Остановить и закрыть')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('main.keepOpen'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('main.stopAndClose'))),
           ],
         ),
       );
@@ -174,25 +178,17 @@ class _SmartClickerAppState extends State<SmartClickerApp> {
       context: ctx2,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
-        title: const Text('Есть несохранённые скрипты'),
-        content: Text('Не сохранены:\n\n${unsaved.map((n) => '  •  $n').join('\n')}'),
+        title: Text(tr('main.unsavedScripts')),
+        content: Text(tr('main.unsaved', {'arg0': unsaved.map((n) => '  •  $n').join('\n')})),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, 'cancel'),
-              child: const Text('Отмена')),
-          TextButton(
-              onPressed: () => Navigator.pop(c, 'discard'),
-              child: const Text('Не сохранять')),
-          FilledButton(
-              onPressed: () => Navigator.pop(c, 'save'),
-              child: const Text('Сохранить всё')),
+          TextButton(onPressed: () => Navigator.pop(c, 'cancel'), child: Text(tr('autorun_screen.cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, 'discard'), child: Text(tr('main.discard'))),
+          FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(tr('main.saveAll'))),
         ],
       ),
     );
     if (choice == 'save') app.saveAll();
-    return choice == 'save' || choice == 'discard'
-        ? AppExitResponse.exit
-        : AppExitResponse.cancel;
+    return choice == 'save' || choice == 'discard' ? AppExitResponse.exit : AppExitResponse.cancel;
   }
 
   @override

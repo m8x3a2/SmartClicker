@@ -13,86 +13,99 @@ extension AppControllerFiles on AppController {
   /// Every script with what is on the screen (unsaved edits too).
   Map<String, String> allScriptTexts() => _allScriptTexts();
 
-  Map<String, String> _allScriptTexts() => {
-        ...store.all(),
-        ...buffers,
-        ?current: editor.text,
-      };
+  Map<String, String> _allScriptTexts() => {...store.all(), ...buffers, ?current: editor.text};
 
   /// Writes every script into a ZIP archive chosen by the user.
   void exportScripts() {
     String two(int n) => n.toString().padLeft(2, '0');
     final d = DateTime.now();
     final path = backend.pickFile(
-        save: true,
-        title: 'Экспорт скриптов',
-        defaultName:
-            'SmartClicker-скрипты-${d.year}-${two(d.month)}-${two(d.day)}.zip');
+      save: true,
+      title: tr('files.exportScripts'),
+      defaultName: tr('files.smartclickerScriptsZip', {
+        'arg0': d.year,
+        'arg1': two(d.month),
+        'arg2': two(d.day),
+      }),
+    );
     if (path == null) return;
     try {
       final all = _allScriptTexts();
-      File(path).writeAsBytesSync(zipEncode({
-        for (final e in all.entries)
-          '${e.key}${ScriptStore.ext}': utf8.encode(e.value),
-      }));
-      notify('Экспорт готов', 'Скриптов: ${all.length}\n$path', level: 'ok');
+      File(path).writeAsBytesSync(
+        zipEncode({for (final e in all.entries) '${e.key}${ScriptStore.ext}': utf8.encode(e.value)}),
+      );
+      notify(
+        tr('files.exportComplete'),
+        tr('files.scripts', {'arg0': all.length, 'arg1': path}),
+        level: 'ok',
+      );
     } catch (e) {
-      notify('Не удалось экспортировать', '$e', level: 'error');
+      notify(tr('files.exportFailed'), '$e', level: 'error');
     }
   }
 
   /// What "Share" of [name] would put into the archive.
-  SharePlan sharePlan(String name) => planShare(name, _allScriptTexts(),
-      pictureExists: _imageExists, pictureReaders: pictureReaders);
+  SharePlan sharePlan(String name) =>
+      planShare(name, _allScriptTexts(), pictureExists: _imageExists, pictureReaders: pictureReaders);
 
   /// One ZIP with the script, its pictures and the scripts it runs.
   void shareScript(String name) {
     final plan = sharePlan(name);
     final path = backend.pickFile(
-        save: true,
-        title: 'Поделиться скриптом',
-        defaultName: '${ScriptStore.baseOf(name)}.zip');
+      save: true,
+      title: tr('files.shareScript'),
+      defaultName: '${ScriptStore.baseOf(name)}.zip',
+    );
     if (path == null) return;
     try {
-      File(path).writeAsBytesSync(encodeShare(plan, _allScriptTexts(), (p) {
-        try {
-          return File(imagePath(p)).readAsBytesSync();
-        } catch (_) {
-          return null;
-        }
-      }));
+      File(path).writeAsBytesSync(
+        encodeShare(plan, _allScriptTexts(), (p) {
+          try {
+            return File(imagePath(p)).readAsBytesSync();
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
       notify(
-          'Архив готов',
-          'Скриптов: ${plan.scripts.length}, картинок: ${plan.pictures.length}'
-              '${plan.missing.isEmpty ? '' : '. Нет картинок (в архив не попали): ${plan.missing.join(', ')}'}'
-              '\n$path',
-          level: plan.missing.isEmpty ? 'ok' : 'warn');
+        tr('files.archiveReady'),
+        tr('files.scriptsPictures', {
+          'arg0': plan.scripts.length,
+          'arg1': plan.pictures.length,
+          'arg2': plan.missing.isEmpty
+              ? ''
+              : tr('files.missingPicturesExcluded', {'arg0': plan.missing.join(', ')}),
+          'arg3': path,
+        }),
+        level: plan.missing.isEmpty ? 'ok' : 'warn',
+      );
     } catch (e) {
-      notify('Не удалось сохранить архив', '$e', level: 'error');
+      notify(tr('files.cannotSaveArchive'), '$e', level: 'error');
     }
   }
 
   /// Asks for an archive and reads it: what would be added, what clashes,
   /// which commands can do harm. Null if cancelled or unreadable.
   ImportPlan? readImport() {
-    final path = backend.pickFile(save: false, title: 'Импорт из ZIP');
+    final path = backend.pickFile(save: false, title: tr('files.importZip'));
     if (path == null) return null;
     try {
       final archive = readShare(Uint8List.fromList(File(path).readAsBytesSync()));
       if (archive.scripts.isEmpty) {
-        notify('В архиве нет скриптов', 'Файлы .cks не найдены в $path', level: 'warn');
+        notify(tr('files.noScriptsInArchive'), tr('files.noCksFilesIn', {'arg0': path}), level: 'warn');
         return null;
       }
-      return planImport(archive,
-          existingScript: (n) => store.exists(n)
-              ? (n == current ? editor.text : (buffers[n] ?? store.read(n)))
-              : null,
-          existingPicture: (n) {
-            final f = File(imagePath(n));
-            return f.existsSync() ? f.readAsBytesSync() : null;
-          });
+      return planImport(
+        archive,
+        existingScript: (n) =>
+            store.exists(n) ? (n == current ? editor.text : (buffers[n] ?? store.read(n))) : null,
+        existingPicture: (n) {
+          final f = File(imagePath(n));
+          return f.existsSync() ? f.readAsBytesSync() : null;
+        },
+      );
     } catch (e) {
-      notify('Не удалось прочитать архив', '$e', level: 'error');
+      notify(tr('files.cannotReadArchive'), '$e', level: 'error');
       return null;
     }
   }
@@ -131,13 +144,17 @@ extension AppControllerFiles on AppController {
       final skipped = plan.items.length - out.scripts.length - out.pictures.length;
       final replacedAll = plan.items.where((i) => i.action == ImportAction.replace).length;
       notify(
-          out.scripts.isEmpty && out.pictures.isEmpty ? 'Ничего не добавлено' : 'Импорт готов',
-          'Скриптов: ${out.scripts.length}, картинок: ${out.pictures.length}'
-              '${replacedAll > 0 ? ', из них заменено: $replacedAll (свой вариант скрипта — Ctrl+Z после открытия)' : ''}'
-              '${skipped > 0 ? ', не добавлено (уже есть): $skipped' : ''}',
-          level: 'ok');
+        out.scripts.isEmpty && out.pictures.isEmpty ? tr('files.nothingAdded') : tr('files.importComplete'),
+        tr('files.scriptsPictures123', {
+          'arg0': out.scripts.length,
+          'arg1': out.pictures.length,
+          'arg2': replacedAll > 0 ? tr('files.replacedCtrlZToUndo', {'arg0': replacedAll}) : '',
+          'arg3': skipped > 0 ? tr('files.duplicatesSkipped', {'arg0': skipped}) : '',
+        }),
+        level: 'ok',
+      );
     } catch (e) {
-      notify('Не удалось импортировать', '$e', level: 'error');
+      notify(tr('files.importFailed'), '$e', level: 'error');
     }
     _changed();
   }
@@ -155,11 +172,11 @@ extension AppControllerFiles on AppController {
     if (state == RunState.running) {
       _runner.pause();
       state = RunState.paused;
-      _log('system', '⏸ Пауза');
+      _log('system', tr('files.paused'));
     } else if (state == RunState.paused) {
       _runner.resume();
       state = RunState.running;
-      _log('system', '▶ Продолжение');
+      _log('system', tr('files.resumed'));
     }
     _changed();
   }
@@ -173,10 +190,10 @@ extension AppControllerFiles on AppController {
     switch (state) {
       case RunState.countdown:
         state = RunState.idle;
-        _log('system', 'Запуск отменён');
+        _log('system', tr('files.startCanceled'));
         _changed();
       case RunState.running || RunState.paused:
-        _log('system', hotkey ? '⏹ Стоп по горячей клавише' : '⏹ Стоп');
+        _log('system', hotkey ? tr('files.stoppedByShortcut') : tr('files.stopped'));
         _runner.stop(grace: Duration(milliseconds: hotkey ? 150 : 400));
         // Whatever the script was holding must be released right now.
         backend.releaseAll();
@@ -203,9 +220,7 @@ extension AppControllerFiles on AppController {
         _runLine = (e['l'] as int?) ?? 0;
         if (_runScript == current) currentLine.value = (e['l'] as int?) ?? 0;
         if (e['why'] == 'break') {
-          _log('system',
-              '⏸ Точка останова. Значения — вкладка «Переменные»; дальше — «Продолжить» или «Шаг»',
-              (e['l'] as int?) ?? 0);
+          _log('system', tr('files.breakpointInspectTheVariablesTab'), (e['l'] as int?) ?? 0);
         }
         state = RunState.paused;
         _changed();
@@ -222,17 +237,20 @@ extension AppControllerFiles on AppController {
         // set_option("dry_run", …) in the script: the start line said otherwise.
         _runDry = e['on'] == true;
         _log(
-            'system',
-            _runDry
-                ? '🧪 Скрипт включил тестовый режим (set_option) — дальше без кликов'
-                : '⚠ Скрипт выключил тестовый режим (set_option) — дальше клики настоящие',
-            (e['l'] as int?) ?? 0);
+          'system',
+          _runDry ? tr('files.dryRunEnabledByScript') : tr('files.dryRunDisabledByScript'),
+          (e['l'] as int?) ?? 0,
+        );
       case 'mark':
-        backend.showMarker((e['x'] as num).toInt(), (e['y'] as num).toInt(),
-            shape: settings.clickMarkShape, rgb: settings.clickMarkColor, size: settings.clickMarkSize);
+        backend.showMarker(
+          (e['x'] as num).toInt(),
+          (e['y'] as num).toInt(),
+          shape: settings.clickMarkShape,
+          rgb: settings.clickMarkColor,
+          size: settings.clickMarkSize,
+        );
         _markerTimer?.cancel();
-        _markerTimer =
-            Timer(const Duration(milliseconds: 550), backend.hideMarker);
+        _markerTimer = Timer(const Duration(milliseconds: 550), backend.hideMarker);
       case 'notify':
         notify('${e['title']}', '${e['body']}');
         _log('info', '🔔 ${e['title']}: ${e['body']}');

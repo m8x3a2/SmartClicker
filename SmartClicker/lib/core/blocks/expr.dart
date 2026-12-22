@@ -1,5 +1,6 @@
 // Expressions inside slots of blocks: what they look like and how to build them.
 
+import '../../app/l10n/l10n.dart';
 import '../lang/ast.dart';
 import '../lang/lexer.dart';
 import '../lang/parser.dart';
@@ -106,11 +107,11 @@ bool isValidExpr(String src) => src.trim().isNotEmpty && _parse(src) != null;
 
 /// Why [src] is not one complete expression, or null if it is.
 String? exprError(String src) {
-  if (src.trim().isEmpty) return 'Пусто';
+  if (src.trim().isEmpty) return tr('expr.empty');
   try {
     final parser = Parser(Lexer(src).scan());
     parser.expression();
-    if (parser.cur.type != T.eof) return 'Лишнее после выражения: ${parser.cur}';
+    if (parser.cur.type != T.eof) return tr('expr.unexpectedInputAfterExpression', {'arg0': parser.cur});
     return null;
   } on ScriptError catch (e) {
     return e.message;
@@ -123,7 +124,7 @@ String? codeError(String src) {
     parseProgram(src);
     return null;
   } on ScriptError catch (e) {
-    return 'Строка ${e.line}: ${e.message}';
+    return tr('run.line263', {'arg0': e.line, 'arg1': e.message});
   }
 }
 
@@ -152,8 +153,11 @@ XShape shapeOf(String src) {
     case Ident(name: final n):
       return XVar(n);
     case Call(callee: Ident(name: final n)):
-      return XCall(n, [for (final a in e.args) p.text(a)],
-          {for (final x in e.named.entries) x.key: p.text(x.value)});
+      return XCall(
+        n,
+        [for (final a in e.args) p.text(a)],
+        {for (final x in e.named.entries) x.key: p.text(x.value)},
+      );
     case Binary(op: final op, l: final l, r: final r) when opLevels.containsKey(op):
       return XOp(op, p.text(l), p.text(r));
     case Logical(op: final op, l: final l, r: final r):
@@ -205,11 +209,9 @@ String buildOp(String op, String left, String right) {
   return '${wrap(left, false)} $op ${wrap(right, true)}';
 }
 
-String buildNot(String operand) =>
-    _precedence(operand) >= 50 ? '!$operand' : '!($operand)';
+String buildNot(String operand) => _precedence(operand) >= 50 ? '!$operand' : '!($operand)';
 
-String buildCall(String name, List<String> args, Map<String, String> named) =>
-    callText(name, args, named);
+String buildCall(String name, List<String> args, Map<String, String> named) => callText(name, args, named);
 
 /// A string literal for [value].
 String quote(String value) {

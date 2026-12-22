@@ -2,6 +2,8 @@
 // what is deleted is moved here and can be put back for 30 days; older
 // items go by themselves, or all at once with «Очистить корзину».
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,27 +27,30 @@ class TrashEntry {
   const TrashEntry(this.id, this.kind, this.name, this.deletedAt, {this.count = 1});
 
   factory TrashEntry.fromJson(Map j) => TrashEntry(
-        '${j['id']}',
-        '${j['kind']}',
-        '${j['name'] ?? ''}',
-        DateTime.tryParse('${j['deletedAt']}') ?? DateTime.now(),
-        count: (j['count'] as num?)?.toInt() ?? 1,
-      );
+    '${j['id']}',
+    '${j['kind']}',
+    '${j['name'] ?? ''}',
+    DateTime.tryParse('${j['deletedAt']}') ?? DateTime.now(),
+    count: (j['count'] as num?)?.toInt() ?? 1,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'kind': kind,
-        'name': name,
-        'deletedAt': deletedAt.toIso8601String(),
-        'count': count,
-      };
+    'id': id,
+    'kind': kind,
+    'name': name,
+    'deletedAt': deletedAt.toIso8601String(),
+    'count': count,
+  };
 
   /// Words for the list.
   String get title => switch (kind) {
-        'folder' => name.isEmpty ? 'Все скрипты ($count)' : 'Папка «$name» ($count)',
-        'picture' => 'Картинка «$name»',
-        _ => 'Скрипт «$name»',
-      };
+    'folder' =>
+      name.isEmpty
+          ? tr('trash.allScripts', {'arg0': count})
+          : tr('trash.folder', {'arg0': name, 'arg1': count}),
+    'picture' => tr('trash.picture', {'arg0': name}),
+    _ => tr('trash.script', {'arg0': name}),
+  };
 
   /// Days left before it goes for good.
   int daysLeft(DateTime now) => trashDays - now.difference(deletedAt).inDays;
@@ -83,8 +88,7 @@ class Trash {
 
   /// Moves [from] (a file or a folder) into the trash. [text] — for a script
   /// with unsaved edits: the text that was on the screen is kept instead.
-  TrashEntry put(String kind, String name, String from,
-      {int count = 1, String? text, DateTime? now}) {
+  TrashEntry put(String kind, String name, String from, {int count = 1, String? text, DateTime? now}) {
     final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     final to = payload(TrashEntry(id, kind, name, DateTime.now()));
     Directory(to).createSync(recursive: true);

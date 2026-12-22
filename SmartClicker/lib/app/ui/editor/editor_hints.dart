@@ -63,9 +63,7 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
     }
     final width = p.bytes == null ? 380.0 : math.max(240.0, dw + 24);
     final height = p.bytes == null ? 62.0 : dh + 50;
-    final left = anchor.dx
-        .clamp(8.0, math.max(8.0, screen.width - width - 8))
-        .toDouble();
+    final left = anchor.dx.clamp(8.0, math.max(8.0, screen.width - width - 8)).toDouble();
     final above = anchor.dy - height - 4;
     final top = above > 8 ? above : anchor.dy + _lineHeight + 4;
     return Positioned(
@@ -88,35 +86,37 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Картинки «${p.name}» нет',
-                          style: const TextStyle(
-                              fontSize: 13, color: Color(0xFFFF7B72))),
-                      const Text('Вырежьте её: Инструменты → Выделить область',
-                          style: TextStyle(fontSize: 12, color: _muted)),
+                      Text(
+                        tr('pictures.missingPicture', {'arg0': p.name}),
+                        style: const TextStyle(fontSize: 13, color: Color(0xFFFF7B72)),
+                      ),
+                      Text(
+                        tr('editor_hints.captureItInToolsSelect'),
+                        style: TextStyle(fontSize: 12, color: _muted),
+                      ),
                     ],
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${p.name}  ·  ${p.w}×${p.h}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: codeStyle.copyWith(
-                              fontSize: 13,
-                              height: 1.3,
-                              color: const Color(0xFF6CB6FF))),
+                      Text(
+                        '${p.name}  ·  ${p.w}×${p.h}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: codeStyle.copyWith(fontSize: 13, height: 1.3, color: const Color(0xFF6CB6FF)),
+                      ),
                       const SizedBox(height: 6),
                       Container(
                         // Checkerboard-like backdrop shows transparent parts.
                         color: const Color(0xFF14161B),
-                        child: Image.memory(p.bytes!,
-                            width: dw,
-                            height: dh,
-                            fit: BoxFit.fill,
-                            filterQuality: dw > p.w
-                                ? FilterQuality.none
-                                : FilterQuality.medium,
-                            gaplessPlayback: true),
+                        child: Image.memory(
+                          p.bytes!,
+                          width: dw,
+                          height: dh,
+                          fit: BoxFit.fill,
+                          filterQuality: dw > p.w ? FilterQuality.none : FilterQuality.medium,
+                          gaplessPlayback: true,
+                        ),
                       ),
                     ],
                   ),
@@ -161,9 +161,7 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
         break;
       }
     }
-    final id = picture != null
-        ? 'img:$lineNo:$start'
-        : (hint == null ? null : '$lineNo:$start');
+    final id = picture != null ? 'img:$lineNo:$start' : (hint == null ? null : '$lineNo:$start');
     if (id == _hoverWord && id != null) return;
     _hoverTimer?.cancel();
     if (_hoverWord != null) _hideAssist();
@@ -192,8 +190,7 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
   void _showAssist(List<Completion> items, bool list, int anchorOffset) {
     final box = _stackKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached) return _hideAssist();
-    _anchor = box.localToGlobal(Offset(
-        _xAtOffset(anchorOffset), _rowAtOffset(anchorOffset) * _lineHeight));
+    _anchor = box.localToGlobal(Offset(_xAtOffset(anchorOffset), _rowAtOffset(anchorOffset) * _lineHeight));
     _items = items;
     _isList = list;
     _index = 0;
@@ -218,9 +215,7 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
 
     // 1. An identifier is being typed: list of names.
     final word = inside == _Inside.code ? _CodeEditorState._wordAtEnd.firstMatch(line) : null;
-    if (word != null &&
-        word.end - word.start >= 2 &&
-        !(word.start > 0 && line[word.start - 1] == '.')) {
+    if (word != null && word.end - word.start >= 2 && !(word.start > 0 && line[word.start - 1] == '.')) {
       final found = suggest(word[0]!, own);
       if (found.isNotEmpty) {
         _wordStart = lineStart + word.start;
@@ -255,10 +250,8 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
     final text = ctl.text;
     final caret = ctl.selection.start;
     if (caret < _wordStart || caret > text.length) return _hideAssist();
-    final lineStart =
-        _wordStart == 0 ? 0 : text.lastIndexOf('\n', _wordStart - 1) + 1;
-    final indent =
-        _CodeEditorState._indentRe.stringMatch(text.substring(lineStart, _wordStart)) ?? '';
+    final lineStart = _wordStart == 0 ? 0 : text.lastIndexOf('\n', _wordStart - 1) + 1;
+    final indent = _CodeEditorState._indentRe.stringMatch(text.substring(lineStart, _wordStart)) ?? '';
     var ins = c.insert.replaceAll('\n', '\n$indent');
     // The brackets are already there: only the name is needed.
     if (c.isFunction && caret < text.length && text[caret] == '(') ins = c.name;
@@ -284,9 +277,7 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
     final width = math.min(520.0, screen.width - 16);
     final shown = math.min(_items.length, _CodeEditorState._maxItems);
     final height = _isList ? shown * _CodeEditorState._itemHeight + 8 : 62.0;
-    final left = anchor.dx
-        .clamp(8.0, math.max(8.0, screen.width - width - 8))
-        .toDouble();
+    final left = anchor.dx.clamp(8.0, math.max(8.0, screen.width - width - 8)).toDouble();
     final below = anchor.dy + _lineHeight + 2;
     final above = anchor.dy - height - 2;
     // The list opens below the line, the signature hint above it.
@@ -299,54 +290,55 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
     final first = (_index - shown + 1).clamp(0, _items.length - shown);
 
     Widget entry(Completion c, bool selected, {VoidCallback? onTap}) => InkWell(
-          onTap: onTap,
-          child: Container(
-            height: _isList ? _CodeEditorState._itemHeight : null,
-            color: selected ? const Color(0xFF33466B) : null,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.centerLeft,
-            child: _isList
-                ? Row(
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: width * 0.6),
-                        child: Text(c.signature,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: codeStyle.copyWith(
-                                fontSize: 13,
-                                height: 1.2,
-                                color: const Color(0xFF6CB6FF))),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(c.hint,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: _muted)),
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(c.signature,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: codeStyle.copyWith(
-                              fontSize: 13,
-                              height: 1.3,
-                              color: const Color(0xFF6CB6FF))),
-                      Text(c.hint,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, height: 1.25, color: _muted)),
-                    ],
+      onTap: onTap,
+      child: Container(
+        height: _isList ? _CodeEditorState._itemHeight : null,
+        color: selected ? const Color(0xFF33466B) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.centerLeft,
+        child: _isList
+            ? Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: width * 0.6),
+                    child: Text(
+                      c.signature,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: codeStyle.copyWith(fontSize: 13, height: 1.2, color: const Color(0xFF6CB6FF)),
+                    ),
                   ),
-          ),
-        );
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      c.hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: _muted),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    c.signature,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: codeStyle.copyWith(fontSize: 13, height: 1.3, color: const Color(0xFF6CB6FF)),
+                  ),
+                  Text(
+                    c.hint,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, height: 1.25, color: _muted),
+                  ),
+                ],
+              ),
+      ),
+    );
 
     return Positioned(
       left: left,
@@ -368,8 +360,7 @@ extension _CodeEditorStateEditorHints on _CodeEditorState {
                   child: Column(
                     children: [
                       for (var i = first; i < first + shown; i++)
-                        entry(_items[i], i == _index,
-                            onTap: () => _accept(_items[i])),
+                        entry(_items[i], i == _index, onTap: () => _accept(_items[i])),
                     ],
                   ),
                 )

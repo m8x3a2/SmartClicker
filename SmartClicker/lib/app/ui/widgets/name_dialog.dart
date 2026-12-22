@@ -1,9 +1,15 @@
 // Dialog that asks for a name (scripts, folders, notes) and checks it.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
-Future<String?> askName(BuildContext context, String title,
-    {String initial = '', String? Function(String)? validate}) {
+Future<String?> askName(
+  BuildContext context,
+  String title, {
+  String initial = '',
+  String? Function(String)? validate,
+}) {
   final ctrl = TextEditingController(text: initial);
   String? error;
   return showDialog<String>(
@@ -26,13 +32,12 @@ Future<String?> askName(BuildContext context, String title,
             child: TextField(
               controller: ctrl,
               autofocus: true,
-              decoration: InputDecoration(labelText: 'Имя', errorText: error),
+              decoration: InputDecoration(labelText: tr('name_dialog.name'), errorText: error),
               onSubmitted: (_) => submit(),
             ),
           ),
           actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('autorun_screen.cancel'))),
             FilledButton(onPressed: submit, child: const Text('OK')),
           ],
         );

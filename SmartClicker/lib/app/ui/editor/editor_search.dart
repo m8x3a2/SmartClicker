@@ -15,8 +15,7 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
       if (replace && !widget.viewer) _replaceOpen = true;
     });
     _findFocus.requestFocus();
-    _findCtrl.selection =
-        TextSelection(baseOffset: 0, extentOffset: _findCtrl.text.length);
+    _findCtrl.selection = TextSelection(baseOffset: 0, extentOffset: _findCtrl.text.length);
     _onQuery();
   }
 
@@ -55,8 +54,7 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
     if (found.isEmpty) return;
     final i = index % found.length;
     code.activeMatch = i;
-    widget.controller.selection =
-        TextSelection(baseOffset: found[i].start, extentOffset: found[i].end);
+    widget.controller.selection = TextSelection(baseOffset: found[i].start, extentOffset: found[i].end);
     _reveal(found[i].start, center: true);
     _setState(() {});
   }
@@ -107,11 +105,10 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
     final count = found.length;
     widget.controller.value = TextEditingValue(
       text: out.toString(),
-      selection: TextSelection.collapsed(
-          offset: math.min(found.first.start + to.length, out.length)),
+      selection: TextSelection.collapsed(offset: math.min(found.first.start + to.length, out.length)),
     );
     code.activeMatch = code.matches.isEmpty ? -1 : 0;
-    _setState(() => _findInfo = 'заменено: $count');
+    _setState(() => _findInfo = tr('editor_search.replaced', {'arg0': count}));
   }
 
   Widget _findBar() {
@@ -120,25 +117,24 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
     final label = _findInfo.isNotEmpty
         ? _findInfo
         : _findCtrl.text.isEmpty
-            ? ''
-            : total == 0
-                ? 'не найдено'
-                : '${(code!.activeMatch + 1).clamp(1, total)} из $total';
+        ? ''
+        : total == 0
+        ? tr('editor_search.noMatches')
+        : tr('editor_search.of', {'arg0': (code!.activeMatch + 1).clamp(1, total), 'arg1': total});
 
     InputDecoration deco(String hint) => InputDecoration(
-          isDense: true,
-          hintText: hint,
-          border: const OutlineInputBorder(),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-        );
+      isDense: true,
+      hintText: hint,
+      border: const OutlineInputBorder(),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+    );
     Widget icon(IconData i, String tip, VoidCallback? onTap) => IconButton(
-          icon: Icon(i, size: 18),
-          tooltip: tip,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-          onPressed: onTap,
-        );
+      icon: Icon(i, size: 18),
+      tooltip: tip,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+      onPressed: onTap,
+    );
     const fieldStyle = TextStyle(fontSize: 13.5);
 
     return Material(
@@ -150,8 +146,7 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.escape): _closeFind,
-            const SingleActivator(LogicalKeyboardKey.enter, shift: true): () =>
-                _stepFind(-1),
+            const SingleActivator(LogicalKeyboardKey.enter, shift: true): () => _stepFind(-1),
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -166,8 +161,9 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
                       controller: _findCtrl,
                       focusNode: _findFocus,
                       style: fieldStyle,
-                      decoration:
-                          deco(widget.viewer ? 'Поиск (Ctrl+F)' : 'Найти'),
+                      decoration: deco(
+                        widget.viewer ? tr('code_editor.findCtrlF') : tr('editor_search.find'),
+                      ),
                       onChanged: (_) => _onQuery(),
                       onEditingComplete: () {}, // keep the focus on Enter
                       onSubmitted: (_) => _stepFind(1),
@@ -175,18 +171,21 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
                   ),
                   SizedBox(
                     width: 92,
-                    child: Text(label,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12.5, color: _muted)),
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12.5, color: _muted),
+                    ),
                   ),
-                  icon(Icons.keyboard_arrow_up, 'Предыдущее (Shift+Enter)',
-                      () => _stepFind(-1)),
-                  icon(Icons.keyboard_arrow_down, 'Следующее (Enter)',
-                      () => _stepFind(1)),
+                  icon(Icons.keyboard_arrow_up, tr('editor_search.previousShiftEnter'), () => _stepFind(-1)),
+                  icon(Icons.keyboard_arrow_down, tr('editor_search.nextEnter'), () => _stepFind(1)),
                   if (!widget.viewer)
-                    icon(Icons.find_replace, 'Замена (Ctrl+H)',
-                        () => _setState(() => _replaceOpen = !_replaceOpen)),
-                  icon(Icons.close, 'Закрыть (Esc)', _closeFind),
+                    icon(
+                      Icons.find_replace,
+                      tr('editor_search.replaceCtrlH'),
+                      () => _setState(() => _replaceOpen = !_replaceOpen),
+                    ),
+                  icon(Icons.close, tr('editor_search.closeEsc'), _closeFind),
                 ],
               ),
               if (_replaceOpen)
@@ -200,7 +199,7 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
                         child: TextField(
                           controller: _replaceCtrl,
                           style: fieldStyle,
-                          decoration: deco('Заменить на'),
+                          decoration: deco(tr('editor_search.replaceWith')),
                           onEditingComplete: () {},
                           onSubmitted: (_) => _replaceOne(),
                         ),
@@ -208,11 +207,11 @@ extension _CodeEditorStateEditorSearch on _CodeEditorState {
                       const SizedBox(width: 6),
                       TextButton(
                         onPressed: widget.readOnly ? null : _replaceOne,
-                        child: const Text('Заменить'),
+                        child: Text(tr('editor_search.replace')),
                       ),
                       TextButton(
                         onPressed: widget.readOnly ? null : _replaceAll,
-                        child: const Text('Заменить все'),
+                        child: Text(tr('editor_search.replaceAll')),
                       ),
                     ],
                   ),

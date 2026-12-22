@@ -21,9 +21,14 @@ extension AppControllerLandmarks on AppController {
     landmarksHidden = false;
     _syncLandmarks();
     if (added && landmarks.length == 1) {
-      notify('Точка-ориентир',
-          'Поставлена в ${c.x}, ${c.y}. ${settings.markKey.toUpperCase()} на точке — убрать; '
-              'все точки — «Инструменты» → «Точки-ориентиры»');
+      notify(
+        tr('landmarks.marker'),
+        tr('landmarks.placedAtPressOnThe', {
+          'arg0': c.x,
+          'arg1': c.y,
+          'arg2': settings.markKey.toUpperCase(),
+        }),
+      );
     }
     _changed();
   }

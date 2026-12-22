@@ -1,5 +1,6 @@
 // Parser of ClickScript: tokens -> syntax tree (optionally with source ranges).
 
+import '../../app/l10n/l10n.dart';
 import 'ast.dart';
 import 'lexer.dart';
 import 'values.dart';
@@ -50,11 +51,11 @@ class Parser {
   }
 
   void _need(String s) {
-    if (!_op(s)) _err("Ожидалось '$s', а встретилось $cur");
+    if (!_op(s)) _err(tr('parser.expectedFound', {'arg0': s, 'arg1': cur}));
   }
 
   String _identName() {
-    if (cur.type != T.ident) _err('Ожидалось имя, а встретилось $cur');
+    if (cur.type != T.ident) _err(tr('parser.expectedNameFound', {'arg0': cur}));
     return _adv().text;
   }
 
@@ -72,7 +73,7 @@ class Parser {
     _need('{');
     final out = <Stmt>[];
     while (!cur.isOp('}')) {
-      if (cur.type == T.eof) _err("Не закрыта фигурная скобка '{'", t[p - 1]);
+      if (cur.type == T.eof) _err(tr('parser.unclosedBrace'), t[p - 1]);
       out.add(statement());
     }
     p++;
@@ -118,7 +119,7 @@ class Parser {
         case 'do':
           p++;
           final body = statement();
-          if (!_kw('while')) _err("После do { } ожидалось 'while'");
+          if (!_kw('while')) _err(tr('parser.expectedWhileAfterDoBlock'));
           _need('(');
           final cond = expression();
           _need(')');
@@ -178,7 +179,7 @@ class Parser {
           }
           if (_kw('finally')) fin = block();
           if (handler == null && fin == null) {
-            _err("После try { } нужен catch или finally");
+            _err(tr('parser.expectedCatchOrFinallyAfter'));
           }
           return Try(body, errName, handler, fin, ln);
         case 'throw':
@@ -258,12 +259,12 @@ class Parser {
       if (_kw('case')) {
         test = expression();
       } else if (!_kw('default')) {
-        _err("Внутри switch ожидалось 'case' или 'default'");
+        _err(tr('parser.expectedCaseOrDefaultInside'));
       }
       _need(':');
       final body = <Stmt>[];
       while (!cur.isKw('case') && !cur.isKw('default') && !cur.isOp('}')) {
-        if (cur.type == T.eof) _err('switch не закрыт');
+        if (cur.type == T.eof) _err(tr('parser.unclosedSwitch'));
         body.add(statement());
       }
       cases.add(SwitchCase(test, body));
@@ -278,7 +279,7 @@ class Parser {
     while (!cur.isOp(')')) {
       params.add(_identName());
       if (_op('=')) {
-        _err('Значения параметров по умолчанию не поддерживаются');
+        _err(tr('parser.defaultParameterValuesAreUnsupported'));
       }
       if (!_op(',')) break;
     }
@@ -298,10 +299,9 @@ class Parser {
   Expr _assignment() {
     final left = _ternary();
     final c = cur;
-    if (c.type == T.op &&
-        const {'=', '+=', '-=', '*=', '/=', '%='}.contains(c.text)) {
+    if (c.type == T.op && const {'=', '+=', '-=', '*=', '/=', '%='}.contains(c.text)) {
       if (left is! Ident && left is! Member && left is! Index) {
-        _err('Слева от ${c.text} должна быть переменная');
+        _err(tr('parser.expectedVariableBefore', {'arg0': c.text}));
       }
       p++;
       return Assign(left, c.text, assignment(), c.line);
@@ -383,8 +383,7 @@ class Parser {
         final args = <Expr>[];
         final named = <String, Expr>{};
         while (!cur.isOp(')')) {
-          if ((cur.type == T.ident || cur.type == T.keyword) &&
-              next.isOp(':')) {
+          if ((cur.type == T.ident || cur.type == T.keyword) && next.isOp(':')) {
             final name = _adv().text;
             p++;
             named[name] = assignment();
@@ -398,7 +397,7 @@ class Parser {
       } else if (c.text == '.') {
         p++;
         if (cur.type != T.ident && cur.type != T.keyword) {
-          _err('После точки ожидалось имя');
+          _err(tr('parser.expectedNameAfterDot'));
         }
         e = Member(e, _adv().text, c.line);
       } else if (c.text == '[' && !c.nl) {
@@ -453,7 +452,7 @@ class Parser {
             final sub = Parser(Lexer(part.source, startLine: part.line).scan());
             parts.add(sub.expression());
             if (sub.cur.type != T.eof) {
-              throw ScriptError(r'Лишний текст внутри ${ }', part.line);
+              throw ScriptError(tr('parser.unexpectedTextInsideInterpolation'), part.line);
             }
           } else {
             parts.add(part);
@@ -487,7 +486,7 @@ class Parser {
             if (cur.type == T.ident) name = _adv().text;
             return _funcRest(name, ln);
         }
-        _err("Слово '${c.text}' здесь не к месту");
+        _err(tr('parser.unexpectedKeyword', {'arg0': c.text}));
       case T.op:
         if (c.text == '(') {
           if (_arrowAhead()) {
@@ -529,7 +528,7 @@ class Parser {
             } else if (k.type == T.number) {
               key = fmtNum(k.value as num);
             } else {
-              _err('Ожидался ключ объекта');
+              _err(tr('parser.expectedObjectKey'));
             }
             p++;
             if (_op(':')) {
@@ -542,9 +541,9 @@ class Parser {
           _need('}');
           return MapE(entries, ln);
         }
-        _err('Неожиданный символ $c');
+        _err(tr('parser.unexpectedToken', {'arg0': c}));
       case T.eof:
-        _err('Неожиданный конец скрипта');
+        _err(tr('parser.unexpectedEndOfScript'));
     }
   }
 }

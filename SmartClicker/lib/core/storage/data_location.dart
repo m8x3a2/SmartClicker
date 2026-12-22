@@ -2,6 +2,8 @@
 // flash drive), the folder chosen in the settings, or %APPDATA%\SmartClicker.
 // And moving / copying the data to another folder.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:io';
 
 /// Folder next to smart_clicker.exe: when it exists, the data is there.
@@ -17,7 +19,15 @@ const locationFileName = 'location.txt';
 const dataEntries = [
   'scripts', 'files', 'notes', 'logs', 'reports', 'ocr', //
   'settings.json', 'history.json', 'schedule.json', 'autorun.json',
-  'notifications.json', 'data.json', 'answers.json', 'file_rules.json', 'guard_rules.json', 'clipboard', 'trash', 'backups', 'versions',
+  'notifications.json',
+  'data.json',
+  'answers.json',
+  'file_rules.json',
+  'guard_rules.json',
+  'clipboard',
+  'trash',
+  'backups',
+  'versions',
   'languages',
 ];
 
@@ -198,8 +208,8 @@ String? changeDataFolder({
   required String standard,
   required String exeDir,
 }) {
-  if (samePath(from, to)) return 'Это и есть текущая папка с данными';
-  if (isInside(to, from)) return 'Новая папка не может быть внутри текущей';
+  if (samePath(from, to)) return tr('data_location.alreadyUsingThisFolder');
+  if (isInside(to, from)) return tr('data_location.chooseAFolderOutsideThe');
   try {
     Directory(to).createSync(recursive: true);
     // Can we write there at all (Program Files, a read-only drive)?
@@ -207,17 +217,17 @@ String? changeDataFolder({
     probe.writeAsStringSync('ok');
     probe.deleteSync();
   } catch (_) {
-    return 'В папку $to нельзя записывать. Выберите другую (например, в «Документах»)';
+    return tr('data_location.cannotWriteToChooseAnother', {'arg0': to});
   }
   try {
     if (mode == DataMove.move || mode == DataMove.copy) {
-      if (looksLikeData(to)) return 'В новой папке уже есть данные SmartClicker';
+      if (looksLikeData(to)) return tr('data_location.smartclickerDataAlreadyExistsHere');
       for (final name in dataEntries) {
         _copyEntry(_join(from, name), _join(to, name));
       }
       final a = measureData(from), b = measureData(to);
       if (a.files != b.files || a.bytes != b.bytes) {
-        return 'Скопировалось не всё (${b.files} из ${a.files} файлов). Старые данные не тронуты';
+        return tr('data_location.onlyOfFilesCopiedOriginal', {'arg0': b.files, 'arg1': a.files});
       }
     }
     final portable = portableDir(exeDir);
@@ -231,9 +241,9 @@ String? changeDataFolder({
       }
       final d = Directory(from);
       if (d.existsSync()) {
-        var name = '$from (не используется)';
+        var name = tr('data_location.unused', {'arg0': from});
         for (var i = 2; Directory(name).existsSync(); i++) {
-          name = '$from (не используется $i)';
+          name = tr('data_location.unused2408', {'arg0': from, 'arg1': i});
         }
         d.renameSync(name);
       }
@@ -243,6 +253,6 @@ String? changeDataFolder({
     writeLocation(standard, samePath(to, portable) ? null : to);
     return null;
   } catch (e) {
-    return 'Не получилось: $e';
+    return tr('clipboard.failed', {'arg0': e});
   }
 }

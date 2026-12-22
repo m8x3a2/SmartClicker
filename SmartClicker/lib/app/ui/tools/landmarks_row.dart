@@ -1,6 +1,8 @@
 // "Landmarks" on the Tools page: how many dots there are, show / hide,
 // remove all, their colour and size.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../state/app_controller.dart';
@@ -19,7 +21,7 @@ class LandmarksRow extends StatelessWidget {
       listenable: app,
       builder: (context, _) {
         final s = app.settings;
-        final key = s.markKey.isEmpty ? 'клавиша не назначена' : s.markKey.toUpperCase();
+        final key = s.markKey.isEmpty ? tr('landmarks_row.noShortcutAssigned') : s.markKey.toUpperCase();
         final n = app.landmarks.length;
         return Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 20, 0),
@@ -28,18 +30,21 @@ class LandmarksRow extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Точки-ориентиры: $n', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                tr('landmarks_row.markers', {'arg0': n}),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               OutlinedButton(
                 onPressed: n == 0 ? null : () => app.setLandmarksHidden(!app.landmarksHidden),
-                child: Text(app.landmarksHidden ? 'Показать' : 'Скрыть'),
+                child: Text(app.landmarksHidden ? tr('landmarks_row.show') : tr('landmarks_row.hide')),
               ),
               OutlinedButton(
                 onPressed: n == 0 ? null : app.clearLandmarks,
-                child: const Text('Убрать все'),
+                child: Text(tr('landmarks_row.clearAll')),
               ),
               for (final c in landmarkColors)
                 Tooltip(
-                  message: 'Цвет точек',
+                  message: tr('landmarks_row.markerColor'),
                   child: InkWell(
                     onTap: () => app.setLandmarkStyle(color: c),
                     customBorder: const CircleBorder(),
@@ -50,14 +55,15 @@ class LandmarksRow extends StatelessWidget {
                         color: Color(0xFF000000 | c),
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: s.markColor == c ? Colors.white : Colors.white24,
-                            width: s.markColor == c ? 3 : 1),
+                          color: s.markColor == c ? Colors.white : Colors.white24,
+                          width: s.markColor == c ? 3 : 1,
+                        ),
                       ),
                     ),
                   ),
                 ),
               const SizedBox(width: 4),
-              const Text('размер', style: TextStyle(color: mutedText)),
+              Text(tr('landmarks_row.size'), style: TextStyle(color: mutedText)),
               SizedBox(
                 width: 140,
                 // The value indicator stays in the slider's semantics
@@ -76,8 +82,7 @@ class LandmarksRow extends StatelessWidget {
                 ),
               ),
               Text(
-                '$key — поставить точку под курсором поверх всех окон (или убрать ту, что под курсором). '
-                'Только метка для глаз: на клики и скрипты не влияет, держится до выхода из программы.',
+                tr('landmarks_row.placesOrRemovesAVisual', {'arg0': key}),
                 style: const TextStyle(color: mutedText, fontSize: 12.5),
               ),
             ],

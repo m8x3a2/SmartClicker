@@ -19,7 +19,7 @@ extension AppControllerRun on AppController {
     if (settings.checkBeforeRun && !_checkGate(source)) return;
     final answers = await _answersFor(name, source, interactive: true);
     if (answers == null) {
-      _log('system', 'Запуск отменён');
+      _log('system', tr('files.startCanceled'));
       _changed();
       return;
     }
@@ -40,8 +40,7 @@ extension AppControllerRun on AppController {
   /// unsaved edits is used if there is one.
   /// [dry] — this run only in the test mode (actions go to the log).
   /// [via] — how it was started (for the history, see [runViaLabels]).
-  Future<bool> runByName(String name,
-      {String reason = '', bool dry = false, String via = 'manual'}) async {
+  Future<bool> runByName(String name, {String reason = '', bool dry = false, String via = 'manual'}) async {
     if (busy || !store.exists(name)) return false;
     _forceDry = dry;
     _runVia = via;
@@ -77,20 +76,25 @@ extension AppControllerRun on AppController {
     _changed();
     _log(
       'system',
-      '▶ Запуск "$name" в ${_clockText(_runStarted!)}${settings.dryRun || _forceDry ? ' — ТЕСТОВЫЙ РЕЖИМ (без кликов)' : ''}'
-          '  ·  стоп: ${settings.stopKeysLabel}, пауза: ${settings.pauseKey.toUpperCase()}',
+      tr('run.startedAtStopPause', {
+        'arg0': name,
+        'arg1': _clockText(_runStarted!),
+        'arg2': settings.dryRun || _forceDry ? tr('run.dryRunNoClicks') : '',
+        'arg3': settings.stopKeysLabel,
+        'arg4': settings.pauseKey.toUpperCase(),
+      }),
     );
-    if (answers.isNotEmpty) _log('system', '❓ Ответы: ${describeAnswers(answers)}');
+    if (answers.isNotEmpty) _log('system', tr('run.answers', {'arg0': describeAnswers(answers)}));
     if (_slowStart) {
-      _log('system', '🐢 Замедленно: ${formatPause(settings.slowRunMs)} перед каждой строкой');
+      _log('system', tr('run.slowRunBeforeEachLine', {'arg0': formatPause(settings.slowRunMs)}));
     }
     if (settings.actionDelayMs > 0) {
-      _log('system', 'Пауза после каждого действия: ${formatPause(settings.actionDelayMs)}');
+      _log('system', tr('run.delayAfterActions', {'arg0': formatPause(settings.actionDelayMs)}));
     }
     try {
       await _runner.start(_engineConfig(name, source, answers));
     } catch (e) {
-      _log('error', 'Не удалось запустить движок: $e');
+      _log('error', tr('run.engineFailedToStart', {'arg0': e}));
       state = RunState.idle;
       _changed();
     }
@@ -133,8 +137,7 @@ extension AppControllerRun on AppController {
   /// it: in the files folder, ".png" added).
   String imagePath(String name) {
     final file = name.toLowerCase().endsWith('.png') ? name : '$name.png';
-    final isAbs =
-        file.startsWith('/') || file.startsWith('\\') || RegExp(r'^[A-Za-z]:').hasMatch(file);
+    final isAbs = file.startsWith('/') || file.startsWith('\\') || RegExp(r'^[A-Za-z]:').hasMatch(file);
     return isAbs ? file : '${paths.files}${Platform.pathSeparator}$file';
   }
 
@@ -184,15 +187,13 @@ extension AppControllerRun on AppController {
     if (errors.isEmpty) return true;
     _forceText = source;
     errorLine.value = errors.first.line;
-    _log(
-      'system',
-      'Скрипт не запущен. Исправьте ошибки или нажмите «Запуск» ещё раз — '
-          'тогда он запустится как есть',
-    );
+    _log('system', tr('run.fixErrorsOrPressRun'));
     notify(
-      'Скрипт не запущен',
-      '${errors.length == 1 ? 'Найдена ошибка' : 'Найдено ошибок: ${errors.length}'} — '
-          '${errors.first}. Повторный «Запуск» — запустить как есть',
+      tr('run.scriptDidNotStart'),
+      tr('run.pressRunAgainToContinue', {
+        'arg0': errors.length == 1 ? tr('run.errorFound') : tr('run.errors', {'arg0': errors.length}),
+        'arg1': errors.first,
+      }),
       level: 'warn',
     );
     _changed();
@@ -203,7 +204,7 @@ extension AppControllerRun on AppController {
     for (final i in issues) {
       _log(
         i.error ? 'error' : 'warn',
-        '${i.error ? '✖ Ошибка' : '⚠ Внимание'}: ${i.message}',
+        '${i.error ? tr('run.error') : tr('run.warning')}: ${i.message}',
         i.line,
       );
     }
@@ -218,15 +219,15 @@ extension AppControllerRun on AppController {
     _logIssues(issues);
     final errors = issues.where((i) => i.error).length;
     if (issues.isEmpty) {
-      _log('system', '✔ Проверка: ошибок не найдено');
-      notify('Проверка', 'Ошибок не найдено', level: 'ok');
+      _log('system', tr('run.noErrorsFound'));
+      notify(tr('run.check'), tr('run.noErrorsFound239'), level: 'ok');
     } else {
       final first = issues.firstWhere((i) => i.error, orElse: () => issues.first);
       if (errors > 0) errorLine.value = first.line;
-      _log('system', 'Проверка: ошибок — $errors, замечаний — ${issues.length - errors}');
+      _log('system', tr('run.checkErrorsWarnings', {'arg0': errors, 'arg1': issues.length - errors}));
       notify(
-        'Проверка',
-        'Ошибок: $errors, замечаний: ${issues.length - errors}. Подробности в логе',
+        tr('run.check'),
+        tr('run.errorsWarningsSeeLog', {'arg0': errors, 'arg1': issues.length - errors}),
         level: errors > 0 ? 'error' : 'warn',
       );
     }
@@ -238,16 +239,17 @@ extension AppControllerRun on AppController {
     final max = settings.restartOnError;
     if (max <= 0) return;
     if (!automationOn) {
-      _log('warn', safeMode
-          ? '↻ Безопасный режим: перезапуск после ошибки не делается'
-          : '↻ Автоматика ещё не включена — перезапуска после ошибки не будет');
+      _log(
+        'warn',
+        safeMode ? tr('run.safeModePreventsAutomaticRestarts') : tr('run.automationIsOffSkippingRestart'),
+      );
       return;
     }
     if (_restarts >= max) {
-      _log('warn', '↻ Перезапусков было $max — больше не перезапускаю');
+      _log('warn', tr('run.restartLimitReached', {'arg0': max}));
       notify(
-        'Перезапуски кончились',
-        '"$name" упал $max раз подряд после перезапуска и больше не запускается',
+        tr('run.noMoreRetries'),
+        tr('run.failedTimesInARow', {'arg0': name, 'arg1': max}),
         level: 'warn',
       );
       _restarts = 0;
@@ -255,7 +257,7 @@ extension AppControllerRun on AppController {
     }
     _restarts++;
     final delay = settings.restartDelaySec.clamp(1, 3600);
-    _log('system', '↻ Перезапуск через $delay с (попытка $_restarts из $max)');
+    _log('system', tr('run.restartingInSAttemptOf', {'arg0': delay, 'arg1': _restarts, 'arg2': max}));
     // Countdown: the stop key and the Stop button cancel it.
     Future(() async {
       state = RunState.countdown;
@@ -270,7 +272,7 @@ extension AppControllerRun on AppController {
       state = RunState.idle;
       if (_guardWillRestart(name)) {
         // the program crashed during the countdown: the guard starts the script itself
-        _log('system', '↻ Перезапуск отменён: программа скрипта закрыта или зависла — его запустит сторож');
+        _log('system', tr('run.restartCanceledTargetProgramClosed'));
         _changed();
         return;
       }
@@ -307,7 +309,7 @@ extension AppControllerRun on AppController {
   /// [line] and marks it (a click on an error in the log or the history).
   void showErrorAt(String script, int line) {
     if (!store.exists(script)) {
-      notify('Скрипта нет', '«$script» удалён или переименован', level: 'warn');
+      notify(tr('run.scriptMissing'), tr('run.wasDeletedOrRenamed', {'arg0': script}), level: 'warn');
       return;
     }
     open(script);
@@ -331,8 +333,8 @@ extension AppControllerRun on AppController {
     final status = _closing
         ? 'closed'
         : (engineStatus == 'stopped' || engineStatus == 'killed') && _stoppedByGuard(name)
-            ? 'guard'
-            : engineStatus;
+        ? 'guard'
+        : engineStatus;
     final ms = (e['ms'] as num?)?.toInt() ?? 0;
     final err = e['error'] as String?;
     final line = (e['line'] as num?)?.toInt() ?? 0;
@@ -349,35 +351,42 @@ extension AppControllerRun on AppController {
     String? errText;
     switch (status) {
       case 'ok':
-        _log('system', '✔ Скрипт завершён в ${_clockText(ended)} — работал ${_duration(ms)}');
-        notify('Скрипт завершён', '"$name" отработал за $secs с', level: 'ok');
+        _log('system', tr('run.finishedAtAfter', {'arg0': _clockText(ended), 'arg1': _duration(ms)}));
+        notify(tr('run.scriptFinished'), tr('run.completedInS', {'arg0': name, 'arg1': secs}), level: 'ok');
       case 'stopped':
-        _log('system', '⏹ Остановлен в ${_clockText(ended)} — работал ${_duration(ms)}');
+        _log('system', tr('run.stoppedAtAfter', {'arg0': _clockText(ended), 'arg1': _duration(ms)}));
       case 'guard':
-        _log('warn', '🛡 Остановлен сторожем в ${_clockText(ended)} — работал ${_duration(ms)}');
+        _log(
+          'warn',
+          tr('run.watchdogStoppedTheScriptAt', {'arg0': _clockText(ended), 'arg1': _duration(ms)}),
+        );
       case 'closed':
-        _log('warn', '⏹ Прерван в ${_clockText(ended)}: программа закрыта — работал ${_duration(ms)}');
+        _log('warn', tr('run.interruptedOnExitAtAfter', {'arg0': _clockText(ended), 'arg1': _duration(ms)}));
       case 'killed':
-        _log('warn', '⏹ Скрипт не отвечал и был остановлен принудительно');
+        _log('warn', tr('run.unresponsiveScriptStoppedForcibly'));
         notify(
-          'Принудительная остановка',
-          '"$name" не ответил на стоп и был убит через $secs с. Все клавиши отпущены.',
+          tr('run.forcedStop'),
+          tr('run.didNotRespondAndWas', {'arg0': name, 'arg1': secs}),
           level: 'warn',
         );
       case 'limit':
         errText = err;
         _log('warn', '⏹ $err');
-        notify('Сработала защита', '"$name": $err (работал $secs с)', level: 'warn');
+        notify(
+          tr('run.safetyLimitReached'),
+          tr('run.ranForS', {'arg0': name, 'arg1': err, 'arg2': secs}),
+          level: 'warn',
+        );
       default:
         errText = inOther != null
-            ? '[$inOther] строка $line: $err'
-            : (line > 0 ? 'Строка $line: $err' : '$err');
+            ? tr('run.line', {'arg0': inOther, 'arg1': line, 'arg2': err})
+            : (line > 0 ? tr('run.line263', {'arg0': line, 'arg1': err}) : '$err');
         _log('error', '✖ $errText', line, inOther ?? name);
         if (inOther == null && name == current) errorLine.value = line;
         notify(
-          'Ошибка в скрипте',
+          tr('run.scriptError'),
           '"$name" — $errText'
-              '${settings.saveReports ? '. Отчёт: История → Запуски' : ''}',
+          '${settings.saveReports ? tr('run.reportInHistoryRuns') : ''}',
           level: 'error',
         );
     }
@@ -387,13 +396,7 @@ extension AppControllerRun on AppController {
     String? report;
     if (settings.saveReports && (status == 'error' || status == 'killed')) {
       // The screen is taken right away: it shows what the script saw.
-      report = _saveReport(
-        name,
-        statusLabels[status] ?? status,
-        errText,
-        other: inOther,
-        shot: true,
-      );
+      report = _saveReport(name, statusLabels[status] ?? status, errText, other: inOther, shot: true);
     }
     final rec = RunRecord(
       name,
@@ -425,8 +428,7 @@ extension AppControllerRun on AppController {
     }
     if (restart) {
       if (_guardWillRestart(name)) {
-        _log('system', '↻ Перезапуска после ошибки не будет: программа скрипта закрыта или зависла — '
-            'сторож поднимет её и запустит скрипт сам');
+        _log('system', tr('run.noRestartBecauseTheProgram'));
       } else {
         _maybeRestart(name, _runSource);
       }
@@ -474,13 +476,24 @@ extension AppControllerRun on AppController {
   void _finishMap(String name, int total) {
     final shot = _mapShot;
     if (_mapActs.isEmpty || shot == null) return;
-    clickMap = ClickMap(name, _runStarted ?? DateTime.now(), shot.w, shot.h, shot.bgra,
-        List.of(_mapActs), total);
+    clickMap = ClickMap(
+      name,
+      _runStarted ?? DateTime.now(),
+      shot.w,
+      shot.h,
+      shot.bgra,
+      List.of(_mapActs),
+      total,
+    );
     _mapActs.clear();
     _mapShot = null;
     final points = clickMap!.points.length;
-    _log('system',
-        '🗺 Карта кликов: действий — $total${points > 0 ? ', с точкой на экране — $points' : ''}. '
-        'Открыть — значок карты над логом');
+    _log(
+      'system',
+      tr('run.clickMapActionsOpenFrom', {
+        'arg0': total,
+        'arg1': points > 0 ? tr('run.withScreenPositions', {'arg0': points}) : '',
+      }),
+    );
   }
 }

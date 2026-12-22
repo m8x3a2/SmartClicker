@@ -59,8 +59,7 @@ mixin _SystemWindows implements PlatformBackend {
       final pid = pidPtr.value;
       _GetWindowRect(hwnd, rect);
       final proc = procCache.putIfAbsent(pid, () => _processName(pid));
-      return WindowInfo(hwnd, title, proc, pid, rect[0], rect[1],
-          rect[2] - rect[0], rect[3] - rect[1]);
+      return WindowInfo(hwnd, title, proc, pid, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]);
     } finally {
       calloc.free(buf);
       calloc.free(pidPtr);
@@ -77,8 +76,7 @@ mixin _SystemWindows implements PlatformBackend {
     while (hwnd != 0 && guard++ < 5000) {
       if (_IsWindowVisible(hwnd) != 0) {
         final info = _info(hwnd, cache);
-        if (info != null && info.title.isNotEmpty && info.w > 0 && info.h > 0 &&
-            !_isPopupHost(info)) {
+        if (info != null && info.title.isNotEmpty && info.w > 0 && info.h > 0 && !_isPopupHost(info)) {
           out.add(info);
         }
       }
@@ -246,10 +244,7 @@ mixin _SystemWindows implements PlatformBackend {
       final d = ByteData.sublistView(m.asTypedList(size));
       d.setUint32(0, size, Endian.little);
       if (_GlobalMemoryStatusEx(m) == 0) return null;
-      return (
-        total: d.getUint64(8, Endian.little),
-        free: d.getUint64(16, Endian.little),
-      );
+      return (total: d.getUint64(8, Endian.little), free: d.getUint64(16, Endian.little));
     } finally {
       calloc.free(m);
     }
@@ -279,13 +274,17 @@ mixin _SystemWindows implements PlatformBackend {
 
   static final _advapi = DynamicLibrary.open('advapi32.dll');
 
-  static final _OpenProcessToken = _advapi.lookupFunction<
-      Int32 Function(IntPtr, Uint32, Pointer<IntPtr>),
-      int Function(int, int, Pointer<IntPtr>)>('OpenProcessToken');
+  static final _OpenProcessToken = _advapi
+      .lookupFunction<
+        Int32 Function(IntPtr, Uint32, Pointer<IntPtr>),
+        int Function(int, int, Pointer<IntPtr>)
+      >('OpenProcessToken');
 
-  static final _GetTokenInformation = _advapi.lookupFunction<
-      Int32 Function(IntPtr, Uint32, Pointer<Uint32>, Uint32, Pointer<Uint32>),
-      int Function(int, int, Pointer<Uint32>, int, Pointer<Uint32>)>('GetTokenInformation');
+  static final _GetTokenInformation = _advapi
+      .lookupFunction<
+        Int32 Function(IntPtr, Uint32, Pointer<Uint32>, Uint32, Pointer<Uint32>),
+        int Function(int, int, Pointer<Uint32>, int, Pointer<Uint32>)
+      >('GetTokenInformation');
 
   @override
   bool isElevated() => isProcessElevated(ownPid) ?? false;
@@ -320,11 +319,11 @@ mixin _SystemWindows implements PlatformBackend {
   /// Starts this exe again through the shell ("runas" = as administrator).
   /// Process.start would give the new window a warning icon in its title.
   bool _relaunch(String verbName) {
-    final fn = DynamicLibrary.open('shell32.dll').lookupFunction<
-        IntPtr Function(IntPtr, Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>,
-            Pointer<Utf16>, Int32),
-        int Function(int, Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>,
-            Pointer<Utf16>, int)>('ShellExecuteW');
+    final fn = DynamicLibrary.open('shell32.dll')
+        .lookupFunction<
+          IntPtr Function(IntPtr, Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Int32),
+          int Function(int, Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, int)
+        >('ShellExecuteW');
     final verb = verbName.toNativeUtf16();
     final file = Platform.resolvedExecutable.toNativeUtf16();
     // The new copy waits until this one quits (see SingleInstance).
@@ -351,18 +350,21 @@ mixin _SystemWindows implements PlatformBackend {
   /// needed for sleep, shutdown and restart.
   bool _enableShutdownPrivilege() {
     final advapi = DynamicLibrary.open('advapi32.dll');
-    final openToken = advapi.lookupFunction<
-        Int32 Function(IntPtr, Uint32, Pointer<IntPtr>),
-        int Function(int, int, Pointer<IntPtr>)>('OpenProcessToken');
-    final lookup = advapi.lookupFunction<
-        Int32 Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint8>),
-        int Function(Pointer<Utf16>, Pointer<Utf16>,
-            Pointer<Uint8>)>('LookupPrivilegeValueW');
-    final adjust = advapi.lookupFunction<
-        Int32 Function(IntPtr, Int32, Pointer<Uint8>, Uint32, Pointer<Uint8>,
-            Pointer<Uint32>),
-        int Function(int, int, Pointer<Uint8>, int, Pointer<Uint8>,
-            Pointer<Uint32>)>('AdjustTokenPrivileges');
+    final openToken = advapi
+        .lookupFunction<
+          Int32 Function(IntPtr, Uint32, Pointer<IntPtr>),
+          int Function(int, int, Pointer<IntPtr>)
+        >('OpenProcessToken');
+    final lookup = advapi
+        .lookupFunction<
+          Int32 Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint8>),
+          int Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Uint8>)
+        >('LookupPrivilegeValueW');
+    final adjust = advapi
+        .lookupFunction<
+          Int32 Function(IntPtr, Int32, Pointer<Uint8>, Uint32, Pointer<Uint8>, Pointer<Uint32>),
+          int Function(int, int, Pointer<Uint8>, int, Pointer<Uint8>, Pointer<Uint32>)
+        >('AdjustTokenPrivileges');
     final token = calloc<IntPtr>();
     final tp = calloc<Uint8>(16); // TOKEN_PRIVILEGES with one LUID_AND_ATTRIBUTES
     final priv = 'SeShutdownPrivilege'.toNativeUtf16();
@@ -386,15 +388,15 @@ mixin _SystemWindows implements PlatformBackend {
   @override
   bool systemPower(String action) {
     if (action == 'lock') {
-      final fn = _user32.lookupFunction<Int32 Function(), int Function()>(
-          'LockWorkStation');
+      final fn = _user32.lookupFunction<Int32 Function(), int Function()>('LockWorkStation');
       return fn() != 0;
     }
     _enableShutdownPrivilege();
     if (action == 'sleep' || action == 'hibernate') {
       final powrprof = DynamicLibrary.open('powrprof.dll');
-      final fn = powrprof.lookupFunction<Uint8 Function(Uint8, Uint8, Uint8),
-          int Function(int, int, int)>('SetSuspendState');
+      final fn = powrprof.lookupFunction<Uint8 Function(Uint8, Uint8, Uint8), int Function(int, int, int)>(
+        'SetSuspendState',
+      );
       return fn(action == 'hibernate' ? 1 : 0, 0, 0) != 0;
     }
     final flags = switch (action) {
@@ -404,8 +406,9 @@ mixin _SystemWindows implements PlatformBackend {
       _ => -1,
     };
     if (flags < 0) return false;
-    final exit = _user32.lookupFunction<Int32 Function(Uint32, Uint32),
-        int Function(int, int)>('ExitWindowsEx');
+    final exit = _user32.lookupFunction<Int32 Function(Uint32, Uint32), int Function(int, int)>(
+      'ExitWindowsEx',
+    );
     // SHTDN_REASON_FLAG_PLANNED | SHTDN_REASON_MAJOR_APPLICATION; no
     // EWX_FORCE: programs with unsaved work may ask the user first.
     return exit(flags, 0x80040000) != 0;
@@ -439,9 +442,10 @@ mixin _SystemWindows implements PlatformBackend {
   bool networkConnected() {
     try {
       final wininet = DynamicLibrary.open('wininet.dll');
-      final fn = wininet.lookupFunction<
-          Int32 Function(Pointer<Uint32>, Uint32),
-          int Function(Pointer<Uint32>, int)>('InternetGetConnectedState');
+      final fn = wininet
+          .lookupFunction<Int32 Function(Pointer<Uint32>, Uint32), int Function(Pointer<Uint32>, int)>(
+            'InternetGetConnectedState',
+          );
       final flags = calloc<Uint32>();
       try {
         return fn(flags, 0) != 0;
@@ -498,7 +502,7 @@ mixin _SystemWindows implements PlatformBackend {
   @override
   void setClipboard(String text) {
     final units = text.codeUnits;
-    if (!_openClipboard()) throw StateError('буфер обмена занят');
+    if (!_openClipboard()) throw StateError(tr('system_windows.clipboardBusy'));
     try {
       _EmptyClipboard();
       final h = _GlobalAlloc(0x0002, (units.length + 1) * 2);
@@ -516,8 +520,7 @@ mixin _SystemWindows implements PlatformBackend {
   }
 
   @override
-  String? pickFile(
-      {required bool save, required String title, String defaultName = '', String ext = 'zip'}) {
+  String? pickFile({required bool save, required String title, String defaultName = '', String ext = 'zip'}) {
     const maxPath = 1024;
     final ofn = calloc<Uint8>(152); // sizeof(OPENFILENAMEW) on x64
     final file = calloc<Uint16>(maxPath);
@@ -546,9 +549,9 @@ mixin _SystemWindows implements PlatformBackend {
       d.setUint32(96, 0x80000 | 0x8 | 0x800 | (save ? 0x2 : 0x1000), Endian.little);
       d.setInt64(104, extPtr.address, Endian.little);
       final comdlg = DynamicLibrary.open('comdlg32.dll');
-      final fn = comdlg.lookupFunction<Int32 Function(Pointer<Uint8>),
-              int Function(Pointer<Uint8>)>(
-          save ? 'GetSaveFileNameW' : 'GetOpenFileNameW');
+      final fn = comdlg.lookupFunction<Int32 Function(Pointer<Uint8>), int Function(Pointer<Uint8>)>(
+        save ? 'GetSaveFileNameW' : 'GetOpenFileNameW',
+      );
       if (fn(ofn) == 0) return null;
       return file.cast<Utf16>().toDartString();
     } finally {

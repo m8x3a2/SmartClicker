@@ -24,7 +24,7 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
     _def('copy_clip', (c) {
       final it = _clipItem(c, 'copy_clip');
       if (dryRun) {
-        log('[тест] в буфер обмена: ${_clipTitle(it)}', 'action');
+        log(tr('clip.dryRunCopyToClipboard', {'arg0': _clipTitle(it)}), 'action');
         return true;
       }
       _cancelClipboardRestore();
@@ -34,7 +34,10 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
     // Item n of the history pasted (Ctrl+V) into the active window.
     _def('paste_clip', (c) async {
       final it = _clipItem(c, 'paste_clip');
-      await _pasteWith('вставка из истории буфера: ${_clipTitle(it)}', () => _putClip(c, it, 'paste_clip'));
+      await _pasteWith(
+        tr('clip.pasteHistoryItem', {'arg0': _clipTitle(it)}),
+        () => _putClip(c, it, 'paste_clip'),
+      );
       return true;
     });
 
@@ -47,7 +50,7 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
       final name = _s(c, c.arg(0, 'path'), 'clip_add_file');
       final path = _path(name);
       if (!File(path).existsSync() && !Directory(path).existsSync()) {
-        c.fail('clip_add_file: нет файла "$name" (имя без пути — в папке files; снимок screenshot("имя") — "имя.png")');
+        c.fail(tr('clip.clipAddFileFileNot', {'arg0': name}));
       }
       _clipStack.add(_StackItem.file(path));
       return _clipStack.length;
@@ -62,7 +65,7 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
     _def('paste_next', (c) async {
       if (_clipStack.isEmpty) return false;
       final it = _clipStack.removeAt(0);
-      await _pasteWith('вставка из стопки: ${it.title} (осталось ${_clipStack.length})', () {
+      await _pasteWith(tr('clip.pasteFromQueueLeft', {'arg0': it.title, 'arg1': _clipStack.length}), () {
         if (it.file != null) return backend.setClipboardFiles([it.file!]);
         backend.setClipboard(it.text!);
         return true;
@@ -78,7 +81,7 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
       _clipStack.clear();
       final sep = c.opt('separator') == null ? '\n' : stringify(c.opt('separator'));
       final texts = items.every((i) => i.file == null);
-      await _pasteWith('вставка всей стопки: ${items.length} шт.', () {
+      await _pasteWith(tr('clip.pasteAllItems', {'arg0': items.length}), () {
         if (texts) {
           backend.setClipboard(items.map((i) => i.text).join(sep));
           return true;
@@ -95,11 +98,11 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
     if (!await _guardInput(description)) return;
     _cancelClipboardRestore(); // the script manages the clipboard itself
     if (!put()) {
-      log('Буфер обмена занят — не удалось положить: $description', 'warn');
+      log(tr('clip.clipboardBusyCannotCopy', {'arg0': description}), 'warn');
       return;
     }
     await this.sleep(50, jitter: false);
-    if (!_windowOk()) await _guardInput('восстановить окно для вставки');
+    if (!_windowOk()) await _guardInput(tr('clip.restoreTargetWindowForPaste'));
     try {
       _key('ctrl', true);
       _key('v', true);
@@ -113,7 +116,13 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
   String _textAsFile(String text) {
     final dir = Directory('${Directory.systemTemp.path}${Platform.pathSeparator}smartclicker-clip')
       ..createSync(recursive: true);
-    final f = File('${dir.path}${Platform.pathSeparator}текст-${DateTime.now().microsecondsSinceEpoch}.txt');
+    final f = File(
+      tr('clipboard.textTxt', {
+        'arg0': dir.path,
+        'arg1': Platform.pathSeparator,
+        'arg2': DateTime.now().microsecondsSinceEpoch,
+      }),
+    );
     f.writeAsStringSync(text);
     return f.path;
   }
@@ -137,33 +146,34 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
     final n = _n(c, c.arg(0, 'n') ?? 1, fn).round();
     final items = _clipItems();
     if (items.isEmpty) {
-      c.fail('$fn: история буфера пуста (раздел «Буфер» → «Запоминать, что копирую»)');
+      c.fail(tr('clip.clipboardHistoryEmptyEnableIt', {'arg0': fn}));
     }
-    if (n < 1 || n > items.length) c.fail('$fn($n): в истории ${items.length} записей (1 — самая новая)');
+    if (n < 1 || n > items.length) {
+      c.fail(tr('clip.historyContainsEntriesNewestFirst', {'arg0': fn, 'arg1': n, 'arg2': items.length}));
+    }
     return items[n - 1];
   }
 
-  String _clipImagePath(Map it) =>
-      '${cfg['clipDir']}${Platform.pathSeparator}${it['image']}';
+  String _clipImagePath(Map it) => '${cfg['clipDir']}${Platform.pathSeparator}${it['image']}';
 
   Map<String, Object?> _clipValue(int n, Map it) => {
-        'n': n,
-        'kind': '${it['kind']}',
-        'text': it['text'],
-        'files': it['files'],
-        'image': it['image'] == null ? null : _clipImagePath(it),
-        'time': it['at'],
-        'pinned': it['pinned'] == true,
-      };
+    'n': n,
+    'kind': '${it['kind']}',
+    'text': it['text'],
+    'files': it['files'],
+    'image': it['image'] == null ? null : _clipImagePath(it),
+    'time': it['at'],
+    'pinned': it['pinned'] == true,
+  };
 
   String _clipTitle(Map it) => switch ('${it['kind']}') {
-        'files' => 'файлы (${(it['files'] as List? ?? const []).length})',
-        'image' => 'картинка ${it['w']}×${it['h']}',
-        _ => () {
-            final t = '${it['text'] ?? ''}';
-            return '"${t.length > 40 ? '${t.substring(0, 40)}…' : t}"';
-          }(),
-      };
+    'files' => tr('clip.files', {'arg0': (it['files'] as List? ?? const []).length}),
+    'image' => tr('clip.picture', {'arg0': it['w'], 'arg1': it['h']}),
+    _ => () {
+      final t = '${it['text'] ?? ''}';
+      return '"${t.length > 40 ? '${t.substring(0, 40)}…' : t}"';
+    }(),
+  };
 
   bool _putClip(CallCtx c, Map it, String fn) {
     switch ('${it['kind']}') {
@@ -171,7 +181,7 @@ extension ScriptRuntimeBuiltinsClip on ScriptRuntime {
         return backend.setClipboardFiles([for (final f in (it['files'] as List? ?? const [])) '$f']);
       case 'image':
         final f = File(_clipImagePath(it));
-        if (!f.existsSync()) c.fail('$fn: картинки этой записи уже нет на диске');
+        if (!f.existsSync()) c.fail(tr('clip.imageNoLongerOnDisk', {'arg0': fn}));
         final b = pngDecode(f.readAsBytesSync());
         return backend.setClipboardImage(b.w, b.h, b.bgra);
       default:

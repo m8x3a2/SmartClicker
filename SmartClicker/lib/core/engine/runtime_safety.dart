@@ -7,8 +7,7 @@ extension _RuntimeSafety on ScriptRuntime {
   /// The guard is on unless the settings turned it off.
   bool get _protect => cfg['selfProtect'] != false;
 
-  static const _hint =
-      'Выключить защиту: Настройки → Запуск → «Защита от самоуничтожения»';
+  static String get _hint => tr('runtime_safety.reviewSafeguardsInSettingsRun');
 
   /// Before a script switches the computer off: refuses during the first
   /// minutes after Windows started and right after the previous time, then
@@ -18,11 +17,14 @@ extension _RuntimeSafety on ScriptRuntime {
     final path = cfg['safetyFile'] as String?;
     final journal = path == null ? null : SafetyJournal.load(path);
     final reason = powerBlockReason(
-        uptimeMs: backend.uptimeMs(),
-        recent: journal?.power ?? const [],
-        now: DateTime.now());
+      uptimeMs: backend.uptimeMs(),
+      recent: journal?.power ?? const [],
+      now: DateTime.now(),
+    );
     if (reason != null) {
-      c.fail('$fn: защита от самоуничтожения не дала $what — $reason. $_hint');
+      c.fail(
+        tr('runtime_safety.safeguardBlocked', {'arg0': fn, 'arg1': what, 'arg2': reason, 'arg3': _hint}),
+      );
     }
     if (journal != null) {
       journal.power.add(DateTime.now());
@@ -34,10 +36,15 @@ extension _RuntimeSafety on ScriptRuntime {
     if (!_protect) return;
     final name = protectedProcess(query);
     if (name == null) return;
-    c.fail(name == 'smart_clicker'
-        ? 'kill_process: скрипт не может закрыть сам SmartClicker (остановить скрипт — stop())'
-        : 'kill_process("$query"): «$name» — часть Windows, без неё пропадёт рабочий стол или '
-            'ввод; защита от самоуничтожения не даёт её завершить. $_hint');
+    c.fail(
+      name == 'smart_clicker'
+          ? tr('runtime_safety.killProcessCannotCloseSmartclicker')
+          : tr('runtime_safety.killProcessProtectedWindowsProcess', {
+              'arg0': query,
+              'arg1': name,
+              'arg2': _hint,
+            }),
+    );
   }
 
   void _guardWrite(CallCtx c, String fn, String path) {
@@ -46,10 +53,16 @@ extension _RuntimeSafety on ScriptRuntime {
     final cut = exe.lastIndexOf(Platform.pathSeparator);
     final files = cfg['filesDir'] as String? ?? '';
     final data = cfg['dataDir'] as String? ?? '';
-    final reason = protectedWrite(path,
-        dataDir: data, filesDir: files, exeDir: cut > 0 ? exe.substring(0, cut) : '');
+    final reason = protectedWrite(
+      path,
+      dataDir: data,
+      filesDir: files,
+      exeDir: cut > 0 ? exe.substring(0, cut) : '',
+    );
     if (reason != null) {
-      c.fail('$fn("$path"): $reason — защита от самоуничтожения. $_hint');
+      c.fail(
+        tr('runtime_safety.blockedBySafeguards', {'arg0': fn, 'arg1': path, 'arg2': reason, 'arg3': _hint}),
+      );
     }
   }
 }

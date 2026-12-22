@@ -57,16 +57,13 @@ extension _BlocksEditorStateCanvas on _BlocksEditorState {
         Expanded(
           child: Text(
             _doc == null
-                ? 'В коде ошибка (строка $_errLine): $_error. Блоки появятся, когда её исправить.'
-                : 'В коде сейчас ошибка (строка $_errLine): $_error. Блоки обновятся, когда код станет правильным.',
+                ? tr('canvas.errorOnLineFixIt', {'arg0': _errLine, 'arg1': _error})
+                : tr('canvas.errorOnLineFixIt516', {'arg0': _errLine, 'arg1': _error}),
             style: const TextStyle(fontSize: 13, color: _text),
           ),
         ),
         if (widget.onShowCode != null)
-          TextButton(
-            onPressed: () => widget.onShowCode!(_errLine),
-            child: const Text('Показать в коде'),
-          ),
+          TextButton(onPressed: () => widget.onShowCode!(_errLine), child: Text(tr('canvas.showInCode'))),
       ],
     ),
   );
@@ -91,9 +88,7 @@ extension _BlocksEditorStateCanvas on _BlocksEditorState {
         const Divider(height: 1),
         const SizedBox(height: 2),
         Tooltip(
-          message: code
-              ? 'Блоки подписаны командами языка: click(x, y). Щелчок — подписи фразами'
-              : 'Блоки подписаны фразами. Щелчок — подписи командами языка, как в коде: click(x, y)',
+          message: code ? tr('canvas.codeLabelsEGClick') : tr('canvas.wordLabelsClickToSwitch'),
           child: InkWell(
             onTap: widget.onAsCode == null ? null : () => widget.onAsCode!(!code),
             borderRadius: BorderRadius.circular(6),
@@ -104,27 +99,28 @@ extension _BlocksEditorStateCanvas on _BlocksEditorState {
                 color: code ? _accent.withValues(alpha: 0.25) : null,
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Text(code ? '</>' : 'Аа',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: code ? Colors.white : _text,
-                      fontFamily: code ? 'Consolas' : null)),
+              child: Text(
+                code ? '</>' : tr('canvas.aa'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: code ? Colors.white : _text,
+                  fontFamily: code ? 'Consolas' : null,
+                ),
+              ),
             ),
           ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            btn(Icons.undo, 'Отменить (Ctrl+Z)', _undo.isEmpty || !_editable ? null : _undoAct),
-            btn(Icons.redo, 'Вернуть (Ctrl+Y)', _redo.isEmpty || !_editable ? null : _redoAct),
+            btn(Icons.undo, tr('canvas.undoCtrlZ'), _undo.isEmpty || !_editable ? null : _undoAct),
+            btn(Icons.redo, tr('canvas.redoCtrlY'), _redo.isEmpty || !_editable ? null : _redoAct),
           ],
         ),
-        const Tooltip(
-          message:
-              'Блоки перетаскивают мышью за название; щелчок по блоку в списке '
-              'добавляет его после выделенного.\n'
-              'Del — удалить, Ctrl+D — копия, Ctrl+C / Ctrl+X / Ctrl+V — через буфер,\n'
-              'Alt+↑ / Alt+↓ — передвинуть, ↑ / ↓ — выбрать соседний, правая кнопка — меню.\n'
-              'Блок можно бросить на список блоков — он удалится.',
+        Tooltip(
+          message: tr('canvas.dragABlockByIts'),
           child: Padding(
             padding: EdgeInsets.fromLTRB(8, 2, 8, 6),
             child: Icon(Icons.help_outline, size: 18, color: _muted),
@@ -164,9 +160,7 @@ extension _BlocksEditorStateCanvas on _BlocksEditorState {
                   children: [
                     for (var i = 0; i < nodes.length; i++)
                       Padding(
-                        padding: EdgeInsets.only(
-                          top: i == 0 ? 0 : 5.0 + 10 * nodes[i].blank.clamp(0, 2),
-                        ),
+                        padding: EdgeInsets.only(top: i == 0 ? 0 : 5.0 + 10 * nodes[i].blank.clamp(0, 2)),
                         child: r.stmt(nodes[i], [i]),
                       ),
                     _endZone(nodes.length),
@@ -191,14 +185,14 @@ extension _BlocksEditorStateCanvas on _BlocksEditorState {
         alignment: empty ? Alignment.center : Alignment.topLeft,
         child: empty
             ? Text(
-                _error != null && _doc == null ? '' : 'Перетащите сюда блоки из списка слева\nили щёлкните по блоку — он добавится в конец',
+                _error != null && _doc == null ? '' : tr('canvas.dragBlocksHereFromThe'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: _muted, fontSize: 13.5, height: 1.5),
               )
             : _dragging != null
-            ? const Padding(
+            ? Padding(
                 padding: EdgeInsets.only(top: 6, left: 4),
-                child: Text('в конец скрипта', style: TextStyle(color: _muted, fontSize: 12)),
+                child: Text(tr('canvas.atTheEndOfThe'), style: TextStyle(color: _muted, fontSize: 12)),
               )
             : null,
       ),

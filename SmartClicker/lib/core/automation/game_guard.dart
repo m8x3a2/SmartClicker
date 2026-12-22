@@ -1,3 +1,5 @@
+import '../../app/l10n/l10n.dart';
+
 // «Сторож»: a game (any program) crashed or hung while its script works —
 // stop the script, close the program, start it again, wait for its window
 // and the loading, start the script again. Pure logic: the caller passes
@@ -41,28 +43,26 @@ class GuardRule {
   }) : restarts = restarts ?? [];
 
   factory GuardRule.fromJson(Map j) => GuardRule(
-        process: '${j['process'] ?? ''}',
-        script: '${j['script'] ?? ''}',
-        launch: '${j['launch'] ?? ''}',
-        hangSec: (j['hangSec'] as num?)?.toInt().clamp(0, 3600) ?? 30,
-        loadSec: (j['loadSec'] as num?)?.toInt().clamp(0, 3600) ?? 30,
-        maxPerHour: (j['maxPerHour'] as num?)?.toInt().clamp(1, 60) ?? 3,
-        enabled: j['enabled'] != false,
-        restarts: [
-          for (final t in (j['restarts'] as List?) ?? const []) ?DateTime.tryParse('$t'),
-        ],
-      );
+    process: '${j['process'] ?? ''}',
+    script: '${j['script'] ?? ''}',
+    launch: '${j['launch'] ?? ''}',
+    hangSec: (j['hangSec'] as num?)?.toInt().clamp(0, 3600) ?? 30,
+    loadSec: (j['loadSec'] as num?)?.toInt().clamp(0, 3600) ?? 30,
+    maxPerHour: (j['maxPerHour'] as num?)?.toInt().clamp(1, 60) ?? 3,
+    enabled: j['enabled'] != false,
+    restarts: [for (final t in (j['restarts'] as List?) ?? const []) ?DateTime.tryParse('$t')],
+  );
 
   Map<String, Object?> toJson() => {
-        'process': process,
-        'script': script,
-        'launch': launch,
-        'hangSec': hangSec,
-        'loadSec': loadSec,
-        'maxPerHour': maxPerHour,
-        'enabled': enabled,
-        'restarts': [for (final t in restarts) t.toIso8601String()],
-      };
+    'process': process,
+    'script': script,
+    'launch': launch,
+    'hangSec': hangSec,
+    'loadSec': loadSec,
+    'maxPerHour': maxPerHour,
+    'enabled': enabled,
+    'restarts': [for (final t in restarts) t.toIso8601String()],
+  };
 
   /// "game.exe" from "game" or "C:\Games\game.exe".
   static String processName(String s) {
@@ -72,10 +72,15 @@ class GuardRule {
     return n;
   }
 
-  String describe() =>
-      'пока работает «$script»: если $process закроется${hangSec > 0 ? ' или не отвечает дольше $hangSec с' : ''} — '
-      '${launch.trim().isEmpty ? 'остановить скрипт и сообщить' : 'запустить снова, через $loadSec с после появления окна — скрипт'}; '
-      'не больше $maxPerHour раз в час';
+  String describe() => tr('game_guard.whileRunsIfClosesLimit', {
+    'arg0': script,
+    'arg1': process,
+    'arg2': hangSec > 0 ? tr('game_guard.orStopsRespondingForS', {'arg0': hangSec}) : '',
+    'arg3': launch.trim().isEmpty
+        ? tr('game_guard.stopScriptAndNotify')
+        : tr('game_guard.restartAndRunTheScript', {'arg0': loadSec}),
+    'arg4': maxPerHour,
+  });
 }
 
 /// What the program looks like now.
@@ -167,19 +172,26 @@ class GuardWatch {
           st.hung = s.running && s.hung ? (st.hung ?? now) : null;
           String? why;
           if (st.missing != null && now.difference(st.missing!) >= guardMissing) {
-            why = '${r.process} закрылась';
+            why = tr('game_guard.closed', {'arg0': r.process});
           } else if (r.hangSec > 0 && st.hung != null && now.difference(st.hung!).inSeconds >= r.hangSec) {
-            why = '${r.process} не отвечает ${now.difference(st.hung!).inSeconds} с';
+            why = tr('game_guard.unresponsiveForS', {
+              'arg0': r.process,
+              'arg1': now.difference(st.hung!).inSeconds,
+            });
           }
           if (why == null) break;
           r.restarts.removeWhere((t) => now.difference(t) >= const Duration(hours: 1));
           if (r.launch.trim().isEmpty) {
             out.add((rule: r, act: GuardDo.stopAndClose, why: why));
-            out.add((rule: r, act: GuardDo.giveUp, why: '$why; как её запустить, не указано'));
+            out.add((rule: r, act: GuardDo.giveUp, why: tr('game_guard.hasNoRestartCommand', {'arg0': why})));
             st.phase = _Phase.off;
           } else if (r.restarts.length >= r.maxPerHour) {
             out.add((rule: r, act: GuardDo.stopAndClose, why: why));
-            out.add((rule: r, act: GuardDo.giveUp, why: '$why; за час уже ${r.restarts.length} перезапуска — сдаюсь'));
+            out.add((
+              rule: r,
+              act: GuardDo.giveUp,
+              why: tr('game_guard.reachedRestartsThisHour', {'arg0': why, 'arg1': r.restarts.length}),
+            ));
             st.phase = _Phase.off;
           } else {
             r.restarts.add(now);
@@ -192,7 +204,7 @@ class GuardWatch {
           }
         case _Phase.closing:
           if (now.difference(st.since!) >= guardClosePause) {
-            out.add((rule: r, act: GuardDo.launch, why: 'запуск ${r.process}'));
+            out.add((rule: r, act: GuardDo.launch, why: tr('game_guard.starting', {'arg0': r.process})));
             st
               ..phase = _Phase.starting
               ..since = now;
@@ -203,7 +215,14 @@ class GuardWatch {
               ..phase = _Phase.loading
               ..since = now;
           } else if (now.difference(st.since!) >= guardStartTimeout) {
-            out.add((rule: r, act: GuardDo.giveUp, why: '${r.process} не запустилась за ${guardStartTimeout.inMinutes} мин'));
+            out.add((
+              rule: r,
+              act: GuardDo.giveUp,
+              why: tr('game_guard.didNotStartWithinMin', {
+                'arg0': r.process,
+                'arg1': guardStartTimeout.inMinutes,
+              }),
+            ));
             st.phase = _Phase.off;
           }
         case _Phase.loading:
@@ -213,7 +232,11 @@ class GuardWatch {
               ..phase = _Phase.watch
               ..missing = now.subtract(guardMissing);
           } else if (now.difference(st.since!).inSeconds >= r.loadSec && !scriptBusy) {
-            out.add((rule: r, act: GuardDo.runScript, why: '${r.process} снова работает'));
+            out.add((
+              rule: r,
+              act: GuardDo.runScript,
+              why: tr('game_guard.isRunningAgain', {'arg0': r.process}),
+            ));
             st
               ..phase = _Phase.watch
               ..since = null;

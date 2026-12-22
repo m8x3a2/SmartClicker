@@ -1,5 +1,7 @@
 // The "My notes" tab of the help: .md notes that also go into the AI prompt.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -106,7 +108,7 @@ class _NotesPaneState extends State<NotesPane> {
     if (err != null) return err;
     final name = raw.trim().toLowerCase();
     if (_names.any((n) => n.toLowerCase() == name && n != except)) {
-      return 'Такая заметка уже есть';
+      return tr('notes_pane.aNoteWithThatName');
     }
     return null;
   }
@@ -121,8 +123,12 @@ class _NotesPaneState extends State<NotesPane> {
   }
 
   Future<void> _create() async {
-    final name = await askName(context, 'Новая заметка',
-        initial: _freeName('Заметка'), validate: _validate);
+    final name = await askName(
+      context,
+      tr('notes_pane.newNote'),
+      initial: _freeName(tr('notes_pane.note')),
+      validate: _validate,
+    );
     if (name == null) return;
     final n = name.trim();
     _file(n).writeAsStringSync('# $n\n\n');
@@ -131,8 +137,12 @@ class _NotesPaneState extends State<NotesPane> {
   }
 
   Future<void> _rename(String old) async {
-    final name = await askName(context, 'Переименовать заметку',
-        initial: old, validate: (s) => _validate(s, except: old));
+    final name = await askName(
+      context,
+      tr('notes_pane.renameNote'),
+      initial: old,
+      validate: (s) => _validate(s, except: old),
+    );
     if (name == null || name.trim() == old) return;
     _flush();
     _file(old).renameSync(_file(name.trim()).path);
@@ -144,15 +154,11 @@ class _NotesPaneState extends State<NotesPane> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Удалить заметку «$name»?'),
-        content: const Text('Вернуть её будет нельзя.'),
+        title: Text(tr('notes_pane.delete', {'arg0': name})),
+        content: Text(tr('notes_pane.thisCannotBeUndone')),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('autorun_screen.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('guard_tab.delete'))),
         ],
       ),
     );
@@ -167,33 +173,36 @@ class _NotesPaneState extends State<NotesPane> {
   }
 
   void _import() {
-    final path = app.backend
-        .pickFile(save: false, title: 'Импорт заметки (.md)', ext: 'md');
+    final path = app.backend.pickFile(save: false, title: tr('notes_pane.importNoteMd'), ext: 'md');
     if (path == null) return;
     try {
       final src = File(path);
       final base = _title(src);
       final safe = base.replaceAll(RegExp(r'[<>:"/\\|?*]'), ' ').trim();
-      final name = _freeName(safe.isEmpty ? 'Заметка' : safe);
+      final name = _freeName(safe.isEmpty ? tr('notes_pane.note') : safe);
       _file(name).writeAsStringSync(src.readAsStringSync());
       _reload();
       _open(name);
-      app.notify('Заметка добавлена', name, level: 'ok');
+      app.notify(tr('notes_pane.noteAdded'), name, level: 'ok');
     } catch (e) {
-      app.notify('Не удалось прочитать файл', '$e', level: 'error');
+      app.notify(tr('notes_pane.couldNotReadFile'), '$e', level: 'error');
     }
   }
 
   void _export(String name) {
     _flush();
     final path = app.backend.pickFile(
-        save: true, title: 'Экспорт заметки', defaultName: '$name.md', ext: 'md');
+      save: true,
+      title: tr('notes_pane.exportNote'),
+      defaultName: '$name.md',
+      ext: 'md',
+    );
     if (path == null) return;
     try {
       _file(name).copySync(path);
-      app.notify('Заметка сохранена', path, level: 'ok');
+      app.notify(tr('notes_pane.noteSaved'), path, level: 'ok');
     } catch (e) {
-      app.notify('Не удалось сохранить файл', '$e', level: 'error');
+      app.notify(tr('notes_pane.couldNotSaveFile'), '$e', level: 'error');
     }
   }
 
@@ -218,26 +227,22 @@ class _NotesPaneState extends State<NotesPane> {
                     FilledButton.tonalIcon(
                       onPressed: _create,
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Новая'),
+                      label: Text(tr('notes_pane.new')),
                     ),
                     OutlinedButton.icon(
                       onPressed: _import,
                       icon: const Icon(Icons.file_open_outlined, size: 18),
-                      label: const Text('Импорт .md'),
+                      label: Text(tr('notes_pane.importMd')),
                     ),
                   ],
                 ),
               ),
               Expanded(
                 child: _names.isEmpty
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(14),
                         child: Text(
-                          'Здесь можно вести свои записи: описания своих скриптов '
-                          'и функций («модулей»), координаты, памятки.\n\n'
-                          'Заметки — обычные файлы .md, их можно импортировать и '
-                          'выгружать. Они добавляются в «Промпт для ИИ», так что '
-                          'нейросеть узнает о ваших функциях.',
+                          tr('notes_pane.useNotesForScriptDetails'),
                           style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
                         ),
                       )
@@ -251,19 +256,17 @@ class _NotesPaneState extends State<NotesPane> {
                               title: Text(n, overflow: TextOverflow.ellipsis),
                               onTap: () => _open(n),
                               trailing: PopupMenuButton<String>(
-                                tooltip: 'Действия',
+                                tooltip: tr('notes_pane.actions'),
                                 icon: const Icon(Icons.more_vert, size: 18),
                                 onSelected: (a) => switch (a) {
                                   'rename' => _rename(n),
                                   'export' => _export(n),
                                   _ => _delete(n),
                                 },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                      value: 'rename', child: Text('Переименовать')),
-                                  PopupMenuItem(
-                                      value: 'export', child: Text('Экспорт в .md')),
-                                  PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(value: 'rename', child: Text(tr('notes_pane.rename'))),
+                                  PopupMenuItem(value: 'export', child: Text(tr('notes_pane.exportMd'))),
+                                  PopupMenuItem(value: 'delete', child: Text(tr('guard_tab.delete'))),
                                 ],
                               ),
                             ),
@@ -275,7 +278,7 @@ class _NotesPaneState extends State<NotesPane> {
                 child: TextButton.icon(
                   onPressed: () => app.openFolder(_dir),
                   icon: const Icon(Icons.folder_open, size: 18),
-                  label: const Text('Папка заметок'),
+                  label: Text(tr('notes_pane.notesFolder')),
                 ),
               ),
             ],
@@ -284,9 +287,9 @@ class _NotesPaneState extends State<NotesPane> {
         const VerticalDivider(width: 1),
         Expanded(
           child: cur == null
-              ? const Center(
-                  child: Text('Создайте заметку или импортируйте файл .md',
-                      style: TextStyle(color: muted)))
+              ? Center(
+                  child: Text(tr('notes_pane.createANoteOrImport'), style: TextStyle(color: muted)),
+                )
               : CodeEditor(
                   key: ValueKey('note$_epoch'),
                   controller: _text,

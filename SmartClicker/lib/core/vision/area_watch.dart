@@ -2,6 +2,8 @@
 // "светлее 120", "не меняется 10s") and one check of it. Pure logic; the
 // runtime takes the pictures and runs the reaction.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:typed_data';
 
 import 'area_color.dart';
@@ -16,12 +18,12 @@ class WatchRule {
 
   @override
   String toString() => switch (kind) {
-        'color' => 'стала #${color.toRadixString(16).padLeft(6, '0').toUpperCase()}',
-        'brighter' => 'светлее $level',
-        'darker' => 'темнее $level',
-        'still' => 'не меняется ${ms ~/ 1000} с',
-        _ => 'изменилась',
-      };
+    'color' => tr('area_watch.color', {'arg0': color.toRadixString(16).padLeft(6, '0').toUpperCase()}),
+    'brighter' => tr('area_watch.brighter', {'arg0': level}),
+    'darker' => tr('area_watch.darker', {'arg0': level}),
+    'still' => tr('area_watch.stillS', {'arg0': ms ~/ 1000}),
+    _ => tr('script_templates.changed'),
+  };
 }
 
 final _hex = RegExp(r'#([0-9a-fA-F]{6})');
@@ -71,8 +73,17 @@ class WatchState {
 /// True — the reaction runs: the condition has just become true ("changed"
 /// — the area differs from how it was when watching started or after the
 /// last time; colour and brightness — when they first match).
-bool watchStep(WatchRule rule, WatchState st, Uint8List now, int w, int h, int nowMs,
-    {int tolerance = 20, num percent = 2, String mode = 'median'}) {
+bool watchStep(
+  WatchRule rule,
+  WatchState st,
+  Uint8List now,
+  int w,
+  int h,
+  int nowMs, {
+  int tolerance = 20,
+  num percent = 2,
+  String mode = 'median',
+}) {
   st.lastColor = areaColor(now, mode: mode);
   switch (rule.kind) {
     case 'changed':

@@ -1,6 +1,9 @@
 // The "Access" card on top of the settings: rights of the program, what may not work and why.
 
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../../core/system/access.dart';
 import '../../state/app_controller.dart';
 import '../widgets/page_parts.dart';
@@ -18,29 +21,27 @@ class _AccessCardState extends State<AccessCard> {
   late List<AccessItem> _items = accessItems(widget.app.accessFacts());
   bool _open = false;
 
-  void _refresh() =>
-      setState(() => _items = accessItems(widget.app.accessFacts()));
+  void _refresh() => setState(() => _items = accessItems(widget.app.accessFacts()));
 
   static (IconData, Color) _look(AccessLevel l) => switch (l) {
-        AccessLevel.ok => (Icons.check_circle_outline, const Color(0xFF4CC38A)),
-        AccessLevel.info => (Icons.info_outline, const Color(0xFF6CB6FF)),
-        AccessLevel.warn => (Icons.warning_amber_rounded, const Color(0xFFE3A008)),
-        AccessLevel.off => (Icons.block, mutedText),
-      };
+    AccessLevel.ok => (Icons.check_circle_outline, const Color(0xFF4CC38A)),
+    AccessLevel.info => (Icons.info_outline, const Color(0xFF6CB6FF)),
+    AccessLevel.warn => (Icons.warning_amber_rounded, const Color(0xFFE3A008)),
+    AccessLevel.off => (Icons.block, mutedText),
+  };
 
   @override
   Widget build(BuildContext context) {
     final warns = _items.where((i) => i.level == AccessLevel.warn).length;
     final summary = warns == 0
-        ? 'Всё работает. Ограничений, которые мешали бы скриптам, сейчас нет'
-        : 'Есть ограничения: $warns — разверните, чтобы посмотреть';
+        ? tr('access_card.noRestrictionsDetected')
+        : tr('access_card.restrictionsExpandForDetails', {'arg0': warns});
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       color: const Color(0xFF272B34),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-            color: warns == 0 ? const Color(0xFF363B47) : const Color(0x88E3A008)),
+        side: BorderSide(color: warns == 0 ? const Color(0xFF363B47) : const Color(0x88E3A008)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 6, 8),
@@ -49,26 +50,30 @@ class _AccessCardState extends State<AccessCard> {
           children: [
             Row(
               children: [
-                Icon(warns == 0 ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined,
-                    color: warns == 0 ? const Color(0xFF4CC38A) : const Color(0xFFE3A008)),
+                Icon(
+                  warns == 0 ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined,
+                  color: warns == 0 ? const Color(0xFF4CC38A) : const Color(0xFFE3A008),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Доступы',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      Text(
+                        tr('access_card.permissions'),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
                       Text(summary, style: const TextStyle(color: mutedText, fontSize: 12)),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Проверить заново',
+                  tooltip: tr('access_card.checkAgain'),
                   icon: const Icon(Icons.refresh, size: 20),
                   onPressed: _refresh,
                 ),
                 IconButton(
-                  tooltip: _open ? 'Свернуть' : 'Подробнее',
+                  tooltip: _open ? tr('access_card.collapse') : tr('access_card.details'),
                   icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
                   onPressed: () => setState(() => _open = !_open),
                 ),
@@ -89,8 +94,7 @@ class _AccessCardState extends State<AccessCard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(it.title),
-                              Text(it.text,
-                                  style: const TextStyle(color: mutedText, fontSize: 12)),
+                              Text(it.text, style: const TextStyle(color: mutedText, fontSize: 12)),
                             ],
                           ),
                         ),

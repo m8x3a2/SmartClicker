@@ -104,7 +104,7 @@ class LogEntry {
   }
 
   String format() =>
-      '$clock [$level]${line > 0 && script == null ? ' (стр. $line)' : ''} $message';
+      '$clock [$level]${line > 0 && script == null ? tr('app_controller.line', {'arg0': line}) : ''} $message';
 }
 
 class AppNotification {
@@ -115,16 +115,17 @@ class AppNotification {
   const AppNotification(this.time, this.title, this.body, this.level);
 
   Map<String, Object?> toJson() => {
-        'time': time.toIso8601String(),
-        'title': title,
-        'body': body,
-        'level': level,
-      };
+    'time': time.toIso8601String(),
+    'title': title,
+    'body': body,
+    'level': level,
+  };
   factory AppNotification.fromJson(Map j) => AppNotification(
-      DateTime.tryParse('${j['time']}') ?? DateTime.now(),
-      '${j['title']}',
-      '${j['body']}',
-      '${j['level']}');
+    DateTime.tryParse('${j['time']}') ?? DateTime.now(),
+    '${j['title']}',
+    '${j['body']}',
+    '${j['level']}',
+  );
 }
 
 class RunRecord {
@@ -146,33 +147,43 @@ class RunRecord {
 
   /// The text of the script as it was at the start (null — not kept).
   final String? source;
-  const RunRecord(this.script, this.started, this.durationMs, this.status,
-      this.error, this.logFile,
-      {this.report, this.via = '', this.dry = false, this.source});
+  const RunRecord(
+    this.script,
+    this.started,
+    this.durationMs,
+    this.status,
+    this.error,
+    this.logFile, {
+    this.report,
+    this.via = '',
+    this.dry = false,
+    this.source,
+  });
 
   Map<String, Object?> toJson() => {
-        'script': script,
-        'started': started.toIso8601String(),
-        'durationMs': durationMs,
-        'status': status,
-        'error': error,
-        'logFile': logFile,
-        'report': report,
-        if (via.isNotEmpty) 'via': via,
-        if (dry) 'dry': true,
-        if (source != null) 'source': source,
-      };
+    'script': script,
+    'started': started.toIso8601String(),
+    'durationMs': durationMs,
+    'status': status,
+    'error': error,
+    'logFile': logFile,
+    'report': report,
+    if (via.isNotEmpty) 'via': via,
+    if (dry) 'dry': true,
+    if (source != null) 'source': source,
+  };
   factory RunRecord.fromJson(Map j) => RunRecord(
-      '${j['script']}',
-      DateTime.tryParse('${j['started']}') ?? DateTime.now(),
-      (j['durationMs'] as num?)?.toInt() ?? 0,
-      '${j['status']}',
-      j['error'] as String?,
-      j['logFile'] as String?,
-      report: j['report'] as String?,
-      via: '${j['via'] ?? ''}',
-      dry: j['dry'] == true,
-      source: j['source'] as String?);
+    '${j['script']}',
+    DateTime.tryParse('${j['started']}') ?? DateTime.now(),
+    (j['durationMs'] as num?)?.toInt() ?? 0,
+    '${j['status']}',
+    j['error'] as String?,
+    j['logFile'] as String?,
+    report: j['report'] as String?,
+    via: '${j['via'] ?? ''}',
+    dry: j['dry'] == true,
+    source: j['source'] as String?,
+  );
 }
 
 /// The profile of a run: the slowest lines of the main script and the
@@ -189,18 +200,18 @@ class RunProfile {
   const RunProfile(this.script, this.source, this.totalMs, this.lines, this.calls);
 
   factory RunProfile.of(String script, String source, int totalMs, Map p) => RunProfile(
-        script,
-        source,
-        totalMs,
-        [
-          for (final l in (p['lines'] as List? ?? const []))
-            if (l is List && l.length == 3) ((l[0] as num).toInt(), (l[1] as num).toInt(), (l[2] as num).toInt())
-        ],
-        [
-          for (final c in (p['calls'] as List? ?? const []))
-            if (c is List && c.length == 3) ('${c[0]}', (c[1] as num).toInt(), (c[2] as num).toInt())
-        ],
-      );
+    script,
+    source,
+    totalMs,
+    [
+      for (final l in (p['lines'] as List? ?? const []))
+        if (l is List && l.length == 3) ((l[0] as num).toInt(), (l[1] as num).toInt(), (l[2] as num).toInt()),
+    ],
+    [
+      for (final c in (p['calls'] as List? ?? const []))
+        if (c is List && c.length == 3) ('${c[0]}', (c[1] as num).toInt(), (c[2] as num).toInt()),
+    ],
+  );
 
   /// The text of line [n] of the script (1-based), trimmed.
   String lineText(int n) {
@@ -210,17 +221,17 @@ class RunProfile {
 }
 
 /// How a run was started: id → words for the history.
-const runViaLabels = {
-  'manual': 'вручную',
-  'mini': 'с мини-панели',
-  'tray': 'из трея',
-  'key': 'клавишей',
-  'schedule': 'по расписанию',
-  'autorun': 'по программе',
-  'file': 'по файлу',
-  'external': 'извне (--run)',
-  'restart': 'перезапуск после ошибки',
-  'guard': 'сторож (после вылета программы)',
+Map<String, String> get runViaLabels => {
+  'manual': tr('app_controller.manual'),
+  'mini': tr('app_controller.miniPanel'),
+  'tray': tr('app_controller.systemTray'),
+  'key': tr('app_controller.shortcut'),
+  'schedule': tr('app_controller.schedule'),
+  'autorun': tr('app_controller.program'),
+  'file': tr('app_controller.file'),
+  'external': tr('app_controller.externalRun'),
+  'restart': tr('app_controller.retryAfterError'),
+  'guard': tr('app_controller.watchdogRestart'),
 };
 
 /// One variable in the variables view.
@@ -231,8 +242,7 @@ class VarRow {
   final String scope;
   const VarRow(this.name, this.value, this.type, this.scope);
 
-  factory VarRow.of(Map m) =>
-      VarRow('${m['n']}', '${m['v']}', '${m['t']}', '${m['s'] ?? ''}');
+  factory VarRow.of(Map m) => VarRow('${m['n']}', '${m['v']}', '${m['t']}', '${m['s'] ?? ''}');
 
   @override
   String toString() => '${scope.isEmpty ? '' : '[$scope] '}$name = $value';
@@ -249,29 +259,33 @@ class CursorInfo {
 /// How long a run took: "1 ч 05 мин", "3 мин 20 с", "4.2 с".
 String formatDuration(int ms) {
   final s = ms ~/ 1000;
-  if (s < 60) return '${(ms / 1000).toStringAsFixed(1)} с';
-  if (s < 3600) return '${s ~/ 60} мин ${(s % 60).toString().padLeft(2, '0')} с';
-  return '${s ~/ 3600} ч ${(s % 3600 ~/ 60).toString().padLeft(2, '0')} мин';
+  if (s < 60) return tr('app_controller.s', {'arg0': (ms / 1000).toStringAsFixed(1)});
+  if (s < 3600) {
+    return tr('app_controller.minS', {'arg0': s ~/ 60, 'arg1': (s % 60).toString().padLeft(2, '0')});
+  }
+  return tr('app_controller.hMin', {'arg0': s ~/ 3600, 'arg1': (s % 3600 ~/ 60).toString().padLeft(2, '0')});
 }
 
 /// A short pause for hints: "200 мс", "0,5 с", "2 с".
 String formatPause(int ms) => ms < 1000
-    ? '$ms мс'
-    : '${(ms / 1000).toStringAsFixed(ms % 1000 == 0 ? 0 : 1).replaceAll('.', ',')} с';
+    ? tr('app_controller.ms', {'arg0': ms})
+    : tr('app_controller.s', {
+        'arg0': (ms / 1000).toStringAsFixed(ms % 1000 == 0 ? 0 : 1).replaceAll('.', ','),
+      });
 
-const statusLabels = {
-  'ok': 'завершён',
-  'stopped': 'остановлен',
-  'killed': 'принудительно остановлен',
-  'limit': 'остановлен по лимиту',
-  'error': 'ошибка',
-  'closed': 'прерван: программа закрыта',
-  'guard': 'остановлен сторожем (программа вылетела или зависла)',
+Map<String, String> get statusLabels => {
+  'ok': tr('app_controller.completed'),
+  'stopped': tr('app_controller.stopped'),
+  'killed': tr('app_controller.forciblyStopped'),
+  'limit': tr('app_controller.limitReached'),
+  'error': tr('script_check.error'),
+  'closed': tr('app_controller.interruptedOnExit'),
+  'guard': tr('app_controller.stoppedByWatchdogProgramCrashed'),
 };
 
 class AppController extends ChangeNotifier {
-  final AppPaths paths = AppPaths.detect();
-  final PlatformBackend backend = createBackend();
+  final AppPaths paths;
+  final PlatformBackend backend;
   late final ScriptStore store = ScriptStore(paths.scripts);
   Settings settings = Settings();
 
@@ -378,7 +392,9 @@ class AppController extends ChangeNotifier {
   int _cornerTestUntil = 0;
   bool _mouseWatched = false;
 
-  AppController(this.editor) {
+  AppController(this.editor, {AppPaths? pathsOverride, PlatformBackend? backendOverride})
+    : paths = pathsOverride ?? AppPaths.detect(),
+      backend = backendOverride ?? createBackend() {
     paths.ensure();
     ErrorJournal.path = paths.appErrorsFile;
     ErrorJournal.onRecord = _onAppError;
@@ -393,9 +409,12 @@ class AppController extends ChangeNotifier {
     if (n is List) {
       notifications.addAll(n.whereType<Map>().map(AppNotification.fromJson));
     }
+    if (firstStart && Platform.localeName.toLowerCase().startsWith('en')) {
+      settings.language = 'en';
+    }
+    applyLanguage();
     if (firstStart && store.list().isEmpty) {
-      exampleScripts
-          .forEach((name, src) => store.write('$examplesFolder/$name', src));
+      exampleScripts.forEach((name, src) => store.write('$examplesFolder/$name', src));
     }
     final sch = readJson(paths.scheduleFile);
     if (sch is List) {
@@ -420,7 +439,6 @@ class AppController extends ChangeNotifier {
     if (scripts.isNotEmpty) open(scripts.first);
     _recorder = _newRecorder();
     _poll = Timer.periodic(const Duration(milliseconds: 25), (_) => _onPoll());
-    applyLanguage();
     _warnUnreachableData();
   }
 
@@ -450,10 +468,7 @@ class AppController extends ChangeNotifier {
     final from = delta > 0 ? cursor - delta : cursor;
     return {
       for (final b in lines)
-        if (b <= from)
-          b
-        else if (delta > 0 || b > from - delta)
-          b + delta
+        if (b <= from) b else if (delta > 0 || b > from - delta) b + delta,
     };
   }
 
@@ -522,9 +537,12 @@ class AppController extends ChangeNotifier {
 
   /// Items of the tray menu and what each of them does ('' = separator).
   static ({List<String> items, List<String> actions}) trayMenuFor(
-      RunState state, String? current, String? running,
-      {String stopKey = 'f12'}) {
-    final items = <String>['Открыть SmartClicker', ''];
+    RunState state,
+    String? current,
+    String? running, {
+    String stopKey = 'f12',
+  }) {
+    final items = <String>[tr('app_controller.openSmartclicker'), ''];
     final actions = <String>['open', ''];
     void add(String item, String action) {
       items.add(item);
@@ -534,20 +552,20 @@ class AppController extends ChangeNotifier {
     switch (state) {
       case RunState.idle:
         if (current == null) {
-          add('!Нет открытого скрипта', '');
+          add(tr('app_controller.noScriptOpen'), '');
         } else {
-          add('Запустить «$current»', 'run');
+          add(tr('app_controller.run', {'arg0': current}), 'run');
         }
       case RunState.running || RunState.paused:
-        add(state == RunState.paused ? 'Продолжить' : 'Пауза', 'pause');
-        add('Остановить «${running ?? ''}» (${stopKey.toUpperCase()})', 'stop');
+        add(state == RunState.paused ? tr('app_controller.resume') : tr('app_controller.pause'), 'pause');
+        add(tr('app_controller.stop', {'arg0': running ?? '', 'arg1': stopKey.toUpperCase()}), 'stop');
       case RunState.recording || RunState.recCountdown:
-        add('Остановить запись', 'stop');
+        add(tr('app_controller.stopRecording'), 'stop');
       case RunState.countdown:
-        add('Отменить запуск', 'stop');
+        add(tr('app_controller.cancelStart'), 'stop');
     }
     add('', '');
-    add('Выход', 'quit');
+    add(tr('app_controller.exit'), 'quit');
     return (items: items, actions: actions);
   }
 
@@ -600,21 +618,23 @@ class AppController extends ChangeNotifier {
 
   /// Parts of Windows itself that have windows but are not programs.
   static const _systemProcesses = {
-    'textinputhost.exe', 'applicationframehost.exe', 'shellexperiencehost.exe',
-    'searchhost.exe', 'startmenuexperiencehost.exe', 'systemsettings.exe',
-    'lockapp.exe', 'widgets.exe',
+    'textinputhost.exe',
+    'applicationframehost.exe',
+    'shellexperiencehost.exe',
+    'searchhost.exe',
+    'startmenuexperiencehost.exe',
+    'systemsettings.exe',
+    'lockapp.exe',
+    'widgets.exe',
   };
 
   static Set<String>? _builtins;
 
   /// Names of all built-in functions and constants (both spellings).
-  static Set<String> get builtinNames => _builtins ??= ScriptRuntime(
-          StubBackend(), {'main': 'check', 'source': ''}, (_) {})
-      .interp
-      .globals
-      .vars
-      .keys
-      .toSet();
+  static Set<String> get builtinNames => _builtins ??= ScriptRuntime(StubBackend(), {
+    'main': 'check',
+    'source': '',
+  }, (_) {}).interp.globals.vars.keys.toSet();
 
   /// Text the user was told about: the next run of it goes ahead anyway.
   String? _forceText;

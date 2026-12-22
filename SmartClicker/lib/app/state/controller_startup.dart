@@ -5,20 +5,21 @@ part of 'app_controller.dart';
 extension AppControllerStartup on AppController {
   StartupInfo startupInfo() {
     final e = backend.startupEntry();
-    return describeStartup(e.command,
-        disabled: e.disabled, exe: Platform.resolvedExecutable);
+    return describeStartup(e.command, disabled: e.disabled, exe: Platform.resolvedExecutable);
   }
 
   void setStartWithWindows(bool on) {
     final ok = backend.setStartupEntry(on ? startupCommand(Platform.resolvedExecutable) : null);
     if (!ok) {
-      notify('Не получилось', 'Windows не дал изменить список автозагрузки', level: 'warn');
+      notify(tr('startup.failed'), tr('startup.windowsDeniedChangesToStartup'), level: 'warn');
     } else if (on) {
-      notify('Запуск вместе с Windows',
-          settings.autostartTray
-              ? 'SmartClicker будет запускаться при входе в Windows и сразу сворачиваться в трей'
-              : 'SmartClicker будет запускаться при входе в Windows',
-          level: 'ok');
+      notify(
+        tr('startup.startWithWindows'),
+        settings.autostartTray
+            ? tr('startup.smartclickerWillStartInThe')
+            : tr('startup.smartclickerWillStartAtSign'),
+        level: 'ok',
+      );
     }
     _changed();
   }

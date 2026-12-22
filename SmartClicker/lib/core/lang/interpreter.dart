@@ -1,6 +1,8 @@
 // Interpreter of ClickScript: walks the syntax tree; every step is async so a
 // script can be paused and stopped anywhere.
 
+import '../../app/l10n/l10n.dart';
+
 import 'dart:math' as math;
 
 import 'ast.dart';
@@ -60,7 +62,7 @@ class UserFn {
   /// The connected script (use) the function is written in; null — the main one.
   late final String? script = closure.owner;
   @override
-  String toString() => '<функция ${def.name ?? ''}>';
+  String toString() => tr('interpreter.function', {'arg0': def.name ?? ''});
 }
 
 class Interpreter {
@@ -92,9 +94,9 @@ class Interpreter {
     } on ReturnSignal {
       // `return` at top level simply ends the script.
     } on BreakSignal {
-      throw ScriptError('break вне цикла', 0);
+      throw ScriptError(tr('interpreter.breakOutsideLoop'), 0);
     } on ContinueSignal {
-      throw ScriptError('continue вне цикла', 0);
+      throw ScriptError(tr('interpreter.continueOutsideLoop'), 0);
     }
   }
 
@@ -174,8 +176,7 @@ class Interpreter {
         } else if (it is num) {
           items = Iterable.generate(it.round(), (i) => i);
         } else {
-          throw ScriptError(
-              'По значению типа ${typeName(it)} нельзя пройти циклом', s.line);
+          throw ScriptError(tr('interpreter.cannotIterateOver', {'arg0': typeName(it)}), s.line);
         }
         for (final item in items) {
           final scope = Env(env)..define(s.name, item);
@@ -277,8 +278,7 @@ class Interpreter {
       }
       return v.lo + rng.nextDouble() * (v.hi - v.lo);
     }
-    throw ScriptError(
-        'Ожидалось число, а получено ${typeName(v)} (${stringify(v)})', line);
+    throw ScriptError(tr('interpreter.expectedNumberGot', {'arg0': typeName(v), 'arg1': stringify(v)}), line);
   }
 
   bool _eq(Object? a, Object? b) {
@@ -300,7 +300,7 @@ class Interpreter {
       case Ident():
         final scope = env._find(e.name);
         if (scope == null) {
-          throw ScriptError("Неизвестное имя '${e.name}'", e.line);
+          throw ScriptError(tr('interpreter.unknownName', {'arg0': e.name}), e.line);
         }
         return scope.vars[e.name];
       case ArrayE():
@@ -322,21 +322,18 @@ class Interpreter {
         final n = _num(v, e.line);
         return e.op == '-' ? -n : n;
       case Binary():
-        return _binary(
-            e.op, await eval(e.l, env), await eval(e.r, env), e.line);
+        return _binary(e.op, await eval(e.l, env), await eval(e.r, env), e.line);
       case Logical():
         final l = await eval(e.l, env);
         if (e.op == '&&') return truthy(l) ? await eval(e.r, env) : l;
         if (e.op == '??') return l ?? await eval(e.r, env);
         return truthy(l) ? l : await eval(e.r, env);
       case Ternary():
-        return truthy(await eval(e.c, env))
-            ? await eval(e.a, env)
-            : await eval(e.b, env);
+        return truthy(await eval(e.c, env)) ? await eval(e.a, env) : await eval(e.b, env);
       case RangeE():
         final lo = await eval(e.lo, env), hi = await eval(e.hi, env);
         if (lo is! num || hi is! num) {
-          throw ScriptError('Диапазон a..b задаётся числами', e.line);
+          throw ScriptError(tr('interpreter.rangeEndpointsMustBeNumbers'), e.line);
         }
         return RangeVal(lo, hi);
       case Assign():
@@ -370,8 +367,9 @@ class Interpreter {
         }
         if (obj is Map) return obj[stringify(idx)];
         throw ScriptError(
-            'Нельзя взять [${stringify(idx)}] у значения типа ${typeName(obj)}',
-            e.line);
+          tr('interpreter.cannotReadOn', {'arg0': stringify(idx), 'arg1': typeName(obj)}),
+          e.line,
+        );
       case Call():
         return _call(e, env);
     }
@@ -385,7 +383,7 @@ class Interpreter {
       case Member():
         final obj = await eval(target.obj, env);
         if (obj is! Map) {
-          throw ScriptError('Свойство можно задать только объекту', target.line);
+          throw ScriptError(tr('interpreter.onlyObjectsHaveWritableProperties'), target.line);
         }
         obj[target.name] = v;
       case Index():
@@ -393,7 +391,7 @@ class Interpreter {
         final idx = await eval(target.idx, env);
         if (obj is List) {
           final i = _num(idx, target.line).toInt();
-          if (i < 0) throw ScriptError('Отрицательный индекс', target.line);
+          if (i < 0) throw ScriptError(tr('interpreter.negativeIndex'), target.line);
           while (obj.length <= i) {
             obj.add(null);
           }
@@ -401,10 +399,10 @@ class Interpreter {
         } else if (obj is Map) {
           obj[stringify(idx)] = v;
         } else {
-          throw ScriptError('Сюда нельзя присвоить по индексу', target.line);
+          throw ScriptError(tr('interpreter.cannotAssignByIndexHere'), target.line);
         }
       default:
-        throw ScriptError('Сюда нельзя присвоить значение', target.line);
+        throw ScriptError(tr('interpreter.invalidAssignmentTarget'), target.line);
     }
   }
 
@@ -428,14 +426,14 @@ class Interpreter {
         if (a is num && b is Percent) return Percent(a * b.value);
       case '/':
         if (a is num && b is num) {
-          if (b == 0) throw ScriptError('Деление на ноль', line);
+          if (b == 0) throw ScriptError(tr('interpreter.divisionByZero'), line);
           if (a is int && b is int && a % b == 0) return a ~/ b;
           return a / b;
         }
         if (a is Percent && b is num && b != 0) return Percent(a.value / b);
       case '%':
         if (a is num && b is num) {
-          if (b == 0) throw ScriptError('Деление на ноль', line);
+          if (b == 0) throw ScriptError(tr('interpreter.divisionByZero'), line);
           return a.remainder(b);
         }
       case '<' || '<=' || '>' || '>=':
@@ -453,7 +451,9 @@ class Interpreter {
         }
     }
     throw ScriptError(
-        "Операция '$op' не подходит для ${typeName(a)} и ${typeName(b)}", line);
+      tr('interpreter.operatorDoesNotSupportAnd', {'arg0': op, 'arg1': typeName(a), 'arg2': typeName(b)}),
+      line,
+    );
   }
 
   Object? _member(Object? obj, String name, int line) {
@@ -468,10 +468,9 @@ class Interpreter {
       if (name == 'hi' || name == 'max') return obj.hi;
     }
     if (obj == null) {
-      throw ScriptError("Нельзя прочитать '.$name' у null", line);
+      throw ScriptError(tr('interpreter.cannotReadOnNull', {'arg0': name}), line);
     }
-    throw ScriptError(
-        "У значения типа ${typeName(obj)} нет свойства '$name'", line);
+    throw ScriptError(tr('interpreter.hasNoProperty', {'arg0': typeName(obj), 'arg1': name}), line);
   }
 
   Future<Object?> _call(Call e, Env env) async {
@@ -490,7 +489,7 @@ class Interpreter {
     } else if (callee is Ident) {
       final scope = env._find(callee.name);
       if (scope == null) {
-        throw ScriptError("Неизвестная функция '${callee.name}'", e.line);
+        throw ScriptError(tr('interpreter.unknownFunction', {'arg0': callee.name}), e.line);
       }
       fn = scope.vars[callee.name];
     } else {
@@ -510,8 +509,7 @@ class Interpreter {
     return callFunction(fn, args, named, e.line);
   }
 
-  Future<Object?> callFunction(Object? fn, List<Object?> args,
-      Map<String, Object?> named, int line) async {
+  Future<Object?> callFunction(Object? fn, List<Object?> args, Map<String, Object?> named, int line) async {
     if (fn is Builtin) {
       try {
         return await fn.fn(CallCtx(args, named, line));
@@ -527,16 +525,15 @@ class Interpreter {
     }
     if (fn is UserFn) {
       if (_depth > 150) {
-        throw ScriptError('Слишком глубокая рекурсия', line);
+        throw ScriptError(tr('interpreter.recursionTooDeep'), line);
       }
       final scope = Env(fn.closure);
       final ps = fn.def.params;
       for (var i = 0; i < ps.length; i++) {
-        scope.define(
-            ps[i], i < args.length ? args[i] : named[ps[i]]);
+        scope.define(ps[i], i < args.length ? args[i] : named[ps[i]]);
       }
       _depth++;
-      frames.add(fn.def.name ?? 'функция');
+      frames.add(fn.def.name ?? tr('hints.function'));
       // a function of a connected script (or the main script's function
       // called back from it): its lines are counted for its own script
       final other = fn.script != host.currentScript;
@@ -553,16 +550,14 @@ class Interpreter {
       }
       return null;
     }
-    throw ScriptError('Значение типа ${typeName(fn)} нельзя вызвать', line);
+    throw ScriptError(tr('interpreter.isNotCallable', {'arg0': typeName(fn)}), line);
   }
 
-  Future<Object?> _method(
-      Object? o, String name, List<Object?> a, int line) async {
-    Never bad() => throw ScriptError(
-        "У значения типа ${typeName(o)} нет метода '$name'", line);
+  Future<Object?> _method(Object? o, String name, List<Object?> a, int line) async {
+    Never bad() =>
+        throw ScriptError(tr('interpreter.hasNoMethod', {'arg0': typeName(o), 'arg1': name}), line);
     Object? a0() => a.isNotEmpty ? a[0] : null;
-    Future<Object?> cb(Object? item, int i) =>
-        callFunction(a0(), [item, i], const {}, line);
+    Future<Object?> cb(Object? item, int i) => callFunction(a0(), [item, i], const {}, line);
 
     if (name == 'toString') return stringify(o);
     if (o is String) {
@@ -626,7 +621,10 @@ class Interpreter {
             ..addAll(r);
           return o;
         case 'concat':
-          return [...o, for (final x in a) ...(x is List ? x : [x])];
+          return [
+            ...o,
+            for (final x in a) ...(x is List ? x : [x]),
+          ];
         case 'slice':
           var st = a.isEmpty ? 0 : _num(a[0], line).toInt();
           var en = a.length > 1 ? _num(a[1], line).toInt() : o.length;
@@ -636,9 +634,7 @@ class Interpreter {
           en = en.clamp(st, o.length);
           return o.sublist(st, en);
         case 'sort':
-          o.sort((x, y) => x is num && y is num
-              ? x.compareTo(y)
-              : stringify(x).compareTo(stringify(y)));
+          o.sort((x, y) => x is num && y is num ? x.compareTo(y) : stringify(x).compareTo(stringify(y)));
           return o;
         case 'map':
           final out = <Object?>[];
@@ -695,7 +691,7 @@ class Interpreter {
       bad();
     }
     if (o == null) {
-      throw ScriptError("Нельзя вызвать '.$name()' у null", line);
+      throw ScriptError(tr('interpreter.cannotCallOnNull', {'arg0': name}), line);
     }
     bad();
   }

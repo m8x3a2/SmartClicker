@@ -1,5 +1,7 @@
 // Dialog "press a key or a combination" for hotkeys and for key() in blocks.
 
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,11 +13,7 @@ import 'page_parts.dart';
 
 /// Dialog that waits for a key or a key combination and returns it as
 /// "ctrl+alt+s". Returns null when cancelled.
-Future<String?> captureHotkey(
-  BuildContext context,
-  AppController app, {
-  bool forScript = false,
-}) async {
+Future<String?> captureHotkey(BuildContext context, AppController app, {bool forScript = false}) async {
   app.suspendHotkeys();
   try {
     return await showDialog<String>(
@@ -116,7 +114,7 @@ class _HotkeyDialogState extends State<_HotkeyDialog> {
       },
       child: AlertDialog(
         title: Text(
-          widget.forScript ? 'Какую клавишу нажимать?' : 'Назначить клавишу',
+          widget.forScript ? tr('hotkey_dialog.whichKeyShouldBePressed') : tr('hotkey_dialog.assignShortcut'),
         ),
         content: SizedBox(
           width: 360,
@@ -124,25 +122,23 @@ class _HotkeyDialogState extends State<_HotkeyDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Нажмите клавишу или сочетание: например F12, Ctrl+Alt+S, Shift+F5.',
-              ),
+              Text(tr('hotkey_dialog.pressAKeyOrShortcut')),
               const SizedBox(height: 14),
               Text(
-                _mods.isEmpty ? 'Жду нажатия…' : '${_mods.toUpperCase()}+…',
+                _mods.isEmpty ? tr('hotkey_dialog.waitingForInput') : '${_mods.toUpperCase()}+…',
                 style: codeStyle.copyWith(fontSize: 18),
               ),
               const SizedBox(height: 10),
               Text(
                 widget.forScript
-                    ? 'Клавиша попадёт в блок как текст, например "ctrl+c".'
-                    : 'Совет: для аварийной остановки выбирайте одну клавишу, которую легко нажать вслепую.',
+                    ? tr('hotkey_dialog.theBlockWillUseThe')
+                    : tr('hotkey_dialog.chooseAnEmergencyStopKey'),
                 style: const TextStyle(color: mutedText, fontSize: 12.5),
               ),
             ],
           ),
         ),
-        actions: [TextButton(onPressed: _close, child: const Text('Отмена'))],
+        actions: [TextButton(onPressed: _close, child: Text(tr('autorun_screen.cancel')))],
       ),
     );
   }
