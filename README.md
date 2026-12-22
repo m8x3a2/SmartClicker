@@ -8,12 +8,12 @@ SmartClicker записывает действия мыши и клавиату�
 
 ## Первый запуск
 
-1. Скачайте `SmartClicker-1.0.0-windows-x64.zip` из [релизов](https://github.com/m8x3a2/SmartClicker/releases). Распакуйте **весь архив** и откройте `smart_clicker.exe`. Поддерживаются Windows 10 и 11 x64. Установщик не нужен.
+1. Скачайте `SmartClicker-1.0.1-windows-x64.zip` из [релизов](https://github.com/m8x3a2/SmartClicker/releases). Распакуйте **весь архив** и откройте `smart_clicker.exe`. Поддерживаются Windows 10 и 11 x64. Установщик не нужен.
 2. Откройте «Скрипты», создайте пустой скрипт и вставьте пример ниже. Нажмите `Ctrl+S`.
 3. Включите **«Тест без кликов»**, нажмите «Запуск» и посмотрите лог. По умолчанию `F8` ставит скрипт на паузу и продолжает его, `F12` останавливает.
 4. Чтобы попробовать реальные клики, сначала выберите безопасную точку на экране и проверьте цвет. Отключайте тестовый режим только после проверки кода.
 
-Программа без цифровой подписи. Если Windows показывает предупреждение, проверьте источник архива. Сравнить контрольную сумму с файлом `.sha256` из релиза можно командой PowerShell `Get-FileHash .\SmartClicker-1.0.0-windows-x64.zip -Algorithm SHA256`.
+Программа без цифровой подписи. Если Windows показывает предупреждение, проверьте источник архива. Сравнить контрольную сумму с файлом `.sha256` из релиза можно командой PowerShell `Get-FileHash .\SmartClicker-1.0.1-windows-x64.zip -Algorithm SHA256`.
 
 ## Один сценарий в трёх представлениях
 
@@ -106,7 +106,7 @@ cd SmartClicker
 flutter pub get
 flutter analyze
 flutter test
-flutter build windows --release --dart-define=APP_VERSION=1.0.0
+flutter build windows --release --dart-define=APP_VERSION=1.0.1
 .\tool\check_windows_bundle.ps1
 ```
 

@@ -11,7 +11,7 @@ import '../vision/image.dart';
 import '../storage/zip.dart';
 
 /// Release builds on GitHub pass the tag: `--dart-define=APP_VERSION=1.2.0`.
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.1');
 
 /// Errors of the program itself (bugs in SmartClicker, not in scripts).
 /// They are appended to logs/app_errors.log and go into error reports.

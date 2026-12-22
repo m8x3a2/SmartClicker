@@ -8,12 +8,12 @@ SmartClicker records mouse and keyboard actions as an editable script. Add a del
 
 ## First run
 
-1. Download `SmartClicker-1.0.0-windows-x64.zip` from [Releases](https://github.com/m8x3a2/SmartClicker/releases). Extract **the entire archive** and open `smart_clicker.exe`. Windows 10 and 11 x64 are supported. No installer is needed.
+1. Download `SmartClicker-1.0.1-windows-x64.zip` from [Releases](https://github.com/m8x3a2/SmartClicker/releases). Extract **the entire archive** and open `smart_clicker.exe`. Windows 10 and 11 x64 are supported. No installer is needed.
 2. Open **Scripts**, create an empty script, paste the example below and save with `Ctrl+S`. To switch from Russian, open **Настройки → Язык → English**.
 3. Enable **Dry run**, click **Run** and watch the log. The default controls are `F8` to pause or resume and `F12` to stop.
 4. Before trying real clicks, choose a harmless target, check its color and review the code. Then turn off **Dry run**.
 
-The executable is unsigned. If Windows shows a warning, check where the ZIP came from. To compare the archive with the release's `.sha256` file, run `Get-FileHash .\SmartClicker-1.0.0-windows-x64.zip -Algorithm SHA256` in PowerShell.
+The executable is unsigned. If Windows shows a warning, check where the ZIP came from. To compare the archive with the release's `.sha256` file, run `Get-FileHash .\SmartClicker-1.0.1-windows-x64.zip -Algorithm SHA256` in PowerShell.
 
 ## One script, three ways to read it
 
@@ -106,7 +106,7 @@ cd SmartClicker
 flutter pub get
 flutter analyze
 flutter test
-flutter build windows --release --dart-define=APP_VERSION=1.0.0
+flutter build windows --release --dart-define=APP_VERSION=1.0.1
 .\tool\check_windows_bundle.ps1
 ```
 
