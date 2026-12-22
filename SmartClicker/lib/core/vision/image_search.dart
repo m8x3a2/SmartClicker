@@ -240,7 +240,8 @@ ScaledHit? findBitmapScaled(Bitmap hay, Bitmap needle,
       if (refines >= 12) return null;
       if (!tried.add((cx ~/ (2 * f)) * 100000 + cy ~/ (2 * f))) return null;
       refines++;
-      return _refine(hay, sorted, nearest(k), sized, cx, cy, f + 1, verify);
+      return _refine(hay, sorted, nearest(k), sized, cx, cy, f + 1, verify,
+          fallback: (hit) => _checkReduced(hay, needle, hit, tolerance, minScale, maxScale));
     }
 
     // Shrunk, neighbouring sizes look alike: steps of about 4% are enough.
@@ -257,7 +258,9 @@ ScaledHit? findBitmapScaled(Bitmap hay, Bitmap needle,
         for (var x = 0; x <= lo.w - w; x++) {
           if (lo.correlation(ns, x, y, sparse: true) < 0.5) continue;
           final c = lo.correlation(ns, x, y);
-          if (c < 0.7) continue;
+          // Rounding an enlarged reference can shift one edge by a pixel.
+          // Admit near misses here only, never relax the final check.
+          if (c < (k > 1 ? 0.65 : 0.7)) continue;
           final cand = (c, k, (x + w / 2) * f, (y + h / 2) * f);
           found.add(cand);
           if (best == null || c > best.$1) best = cand;
@@ -547,7 +550,8 @@ List<_Anchor> _anchors(Bitmap hay, Bitmap needle, int tolerance) {
 /// difference keeps falling; null when the best one does not really match.
 ScaledHit? _refine(Bitmap hay, List<double> sorted, int at,
     Bitmap Function(double) sized, double cx, double cy, int radius,
-    bool Function(Bitmap m, int x, int y) verify) {
+    bool Function(Bitmap m, int x, int y) verify,
+    {ScaledHit? Function(ScaledHit)? fallback}) {
   ScaledHit? best;
   var bestScore = double.infinity;
   var bestJ = at;
@@ -586,7 +590,47 @@ ScaledHit? _refine(Bitmap hay, List<double> sorted, int at,
   }
   final found = best;
   if (found == null) return null;
-  return verify(sized(found.scale), found.x, found.y) ? found : null;
+  return verify(sized(found.scale), found.x, found.y) ? found : fallback?.call(found);
+}
+
+/// A reduced reference loses fine text edges. Compare the candidate at
+/// reference resolution before rejecting it. Only used for the few best
+/// coarse matches, with stricter colour and pattern checks than an upscale.
+ScaledHit? _checkReduced(Bitmap hay, Bitmap needle, ScaledHit hit,
+    int tolerance, double minScale, double maxScale) {
+  if (hit.scale <= 1) return null;
+  final pattern = _NeedleLum(needle);
+  if (pattern.flat || !pattern.opaque) return null;
+  // Either side may round (120x60 -> 75x38 -> 120x61), and the scale
+  // grid can skip a size on the longer axis. Keep the centre fixed.
+  ScaledHit? best;
+  var bestCorrelation = 0.95;
+  for (final (dw, dh) in const [
+    (0, 0), (0, -1), (0, 1), (-1, 0), (1, 0), (-2, 0), (2, 0), (0, -2), (0, 2),
+  ]) {
+    final w = hit.w + dw, h = hit.h + dh;
+    if (w < needle.w || h < needle.h) continue;
+    final scale = needle.w >= needle.h ? w / needle.w : h / needle.h;
+    if (scale < minScale || scale > maxScale) continue;
+    for (final dir in [0, if (dw.isOdd || dh.isOdd) 1]) {
+      final x = hit.x - ((dw + dir) >> 1);
+      final y = hit.y - ((dh + dir) >> 1);
+      if (x < 0 || y < 0 || x + w > hay.w || y + h > hay.h) continue;
+      final data = Uint8List(w * h * 4);
+      for (var row = 0; row < h; row++) {
+        data.setRange(row * w * 4, (row + 1) * w * 4, hay.bgra, ((y + row) * hay.w + x) * 4);
+      }
+      final reduced = resize(Bitmap(w, h, data), needle.w, needle.h);
+      if (!_loosePass(reduced, needle, 0, 0, tolerance)) continue;
+      final correlation = _LumTable.of(reduced).correlation(pattern, 0, 0);
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        best = (x: x, y: y, w: w, h: h, scale: scale);
+        if (correlation >= 0.99999) return best;
+      }
+    }
+  }
+  return best;
 }
 
 /// At most 15% of the opaque pixels differ by more than [tolerance].

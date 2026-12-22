@@ -164,6 +164,22 @@ log(len(read_text(50%, 50%, 10%, 10%)))
     expect('${bad['error']}', contains('четырьмя числами'));
   });
 
+  test('уменьшенный образец с мелкими деталями и округлённой высотой', () {
+    final piece = button(120, 60);
+    final random = Random(31);
+    for (var i = 0; i < piece.bgra.length; i += 4) {
+      if (random.nextInt(5) == 0) piece.bgra.fillRange(i, i + 3, 0);
+    }
+    final needle = resize(piece, 75, 38);
+    final hay = scene(320, 200);
+    paste(hay, button(120, 60), 30, 20);
+    expect(findBitmapScaled(hay, needle), isNull);
+    paste(hay, piece, 180, 118);
+    final hit = findBitmapScaled(hay, needle)!;
+    expect((hit.x, hit.y, hit.w, hit.h), (180, 118, 120, 60));
+    expect(findBitmapScaled(hay, needle, maxScale: 1.3), isNull);
+  });
+
   test('поиск картинки в другом масштабе', () {
     final needle = button(48, 24);
     for (final (k, sw, sh) in [
