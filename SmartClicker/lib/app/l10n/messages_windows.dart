@@ -2,6 +2,11 @@
 import 'catalog.dart';
 
 const windowsMessages = <String, Msg>{
+  'windows_backend.captureFailed': Msg(
+    'Не удалось получить снимок экрана Windows',
+    'Could not capture the Windows screen',
+    'windows_backend',
+  ),
   'ocr.internalOcrErrorQi': Msg(
     "OCR: внутренняя ошибка (QI {arg0})",
     "Internal OCR error (QI {arg0})",

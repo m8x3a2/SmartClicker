@@ -17,9 +17,16 @@ part 'image_search_all.dart';
   final m = _Matcher.of(hay, needle, tolerance, badShare, smoothProbes);
   if (m == null) return null;
   final pattern = _PatternCheck(hay, needle);
+  // A low-contrast patterned reference can pass the colour check everywhere
+  // on a plain background. Switch to constant-time rejection in that case.
+  _LumTable? table;
+  var rejections = 0;
   for (var y = 0; y <= hay.h - needle.h; y++) {
     for (var x = 0; x <= hay.w - needle.w; x++) {
-      if (m.at(x, y) && pattern.ok(x, y)) return (x: x, y: y);
+      if (table != null && table.plainFor(pattern.needle, x, y)) continue;
+      if (!m.at(x, y)) continue;
+      if (pattern.ok(x, y)) return (x: x, y: y);
+      if (++rejections == 8 && pattern.needle.opaque) table = _LumTable.of(hay);
     }
   }
   return null;
@@ -32,10 +39,28 @@ part 'image_search_all.dart';
 class _PatternCheck {
   final Bitmap hay;
   final _NeedleLum needle;
-  late final _LumTable _lum = _LumTable.of(hay); // built on the first match
   _PatternCheck(this.hay, Bitmap n) : needle = _NeedleLum(n);
 
-  bool ok(int x, int y) => needle.flat || _lum.correlation(needle, x, y) >= 0.7;
+  // Only a handful of placements pass the colour check. Compare those
+  // directly instead of building two full-screen integral images.
+  bool ok(int x, int y) {
+    if (needle.flat) return true;
+    final width = needle.n.w, count = needle.offsets.length;
+    var sum = 0.0, squares = 0.0, cross = 0.0;
+    for (var i = 0; i < count; i++) {
+      final p = needle.offsets[i];
+      final at = ((y + p ~/ width) * hay.w + x + p % width) * 4;
+      final v = _lumAt(hay.bgra, at).toDouble();
+      sum += v;
+      squares += v * v;
+      cross += v * needle.centred[i];
+    }
+    final spread = squares - sum * sum / count;
+    if (spread <= 0) return false;
+    final norm = math.sqrt(spread);
+    if (needle.opaque && norm < needle.norm * 0.3) return false;
+    return cross >= 0.7 * norm * needle.norm;
+  }
 }
 
 /// Checks one placement of a needle: a few spread-out probe pixels first,
@@ -130,6 +155,24 @@ double _score(Bitmap hay, Bitmap n, List<int> opaque, int x, int y,
   final s = hay.bgra, d = n.bgra;
   final stop = limit * opaque.length * 3;
   var sum = 0;
+  // Most captured templates have no alpha mask. Walk the two buffers
+  // row by row to avoid two integer divisions per pixel per placement.
+  if (opaque.length == n.w * n.h) {
+    var ni = 0;
+    for (var row = 0; row < n.h; row++) {
+      var hi = ((y + row) * hay.w + x) * 4;
+      final end = hi + n.w * 4;
+      while (hi < end) {
+        sum += (s[hi] - d[ni]).abs() +
+            (s[hi + 1] - d[ni + 1]).abs() +
+            (s[hi + 2] - d[ni + 2]).abs();
+        hi += 4;
+        ni += 4;
+      }
+      if (sum > stop) return double.infinity;
+    }
+    return sum / (opaque.length * 3);
+  }
   for (final p in opaque) {
     final hi = ((y + p ~/ n.w) * hay.w + x + p % n.w) * 4, ni = p * 4;
     sum += (s[hi] - d[ni]).abs() +
@@ -203,7 +246,7 @@ ScaledHit? findBitmapScaled(Bitmap hay, Bitmap needle,
   Bitmap sized(double k) => cache[k] ??=
       resize(needle, (needle.w * k).round(), (needle.h * k).round());
   final loose = tolerance + 25;
-  final lum = _LumTable.of(hay);
+  late final lum = _LumTable.of(hay);
   final stats = <Bitmap, _NeedleLum>{};
   bool verify(Bitmap m, int x, int y) =>
       _loosePass(hay, m, x, y, loose) &&
@@ -225,19 +268,27 @@ ScaledHit? findBitmapScaled(Bitmap hay, Bitmap needle,
   }
 
   final small = math.min(needle.w, needle.h) * minScale;
-  final f = (small / 8).floor().clamp(1, 8);
-  if (f >= 2 &&
-      hay.w ~/ f >= 8 &&
-      hay.h ~/ f >= 8 &&
-      !_NeedleLum(resize(needle, needle.w ~/ f, needle.h ~/ f)).flat) {
+  final fine = (small / 8).floor().clamp(1, 8);
+  // Large search areas benefit from a cheaper first pass. Always retry at
+  // the normal resolution if fine lettering disappears on the smaller grid.
+  final coarse = math.min(4, math.min(needle.w, needle.h) ~/ 8);
+  for (final f in [
+    if (fine >= 2 && coarse >= fine * 2 && hay.w * hay.h >= 300000) coarse,
+    fine,
+  ]) {
+    if (f < 2 || hay.w ~/ f < 8 || hay.h ~/ f < 8 ||
+        _NeedleLum(resize(needle, needle.w ~/ f, needle.h ~/ f)).flat) {
+      continue;
+    }
     final lo = _LumTable.of(hay, f);
     final seen = <int>{};
     // (correlation, scale, centre x, centre y) at full size
     final found = <(double, double, double, double)>[];
     final tried = <int>{};
+    final budget = f == fine ? 12 : 2;
     var refines = 0;
     ScaledHit? refineAt(double k, double cx, double cy) {
-      if (refines >= 12) return null;
+      if (refines >= budget) return null;
       if (!tried.add((cx ~/ (2 * f)) * 100000 + cy ~/ (2 * f))) return null;
       refines++;
       return _refine(hay, sorted, nearest(k), sized, cx, cy, f + 1, verify,
@@ -253,10 +304,14 @@ ScaledHit? findBitmapScaled(Bitmap hay, Bitmap needle,
       final w = (needle.w * k / f).round(), h = (needle.h * k / f).round();
       if (w > lo.w || h > lo.h || !seen.add(w * 100000 + h)) continue;
       final ns = _NeedleLum(resize(needle, w, h));
+      // Downsampling can erase the whole pattern. A flat correlation
+      // would accept every screen position as a candidate.
+      if (ns.flat) continue;
+      final probes = _ProbePattern(ns, lo.w);
       (double, double, double, double)? best;
       for (var y = 0; y <= lo.h - h; y++) {
         for (var x = 0; x <= lo.w - w; x++) {
-          if (lo.correlation(ns, x, y, sparse: true) < 0.5) continue;
+          if (lo.plainFor(ns, x, y) || !probes.matches(lo.lum, y * lo.w + x)) continue;
           final c = lo.correlation(ns, x, y);
           // Rounding an enlarged reference can shift one edge by a pixel.
           // Admit near misses here only, never relax the final check.
@@ -277,9 +332,9 @@ ScaledHit? findBitmapScaled(Bitmap hay, Bitmap needle,
     for (final (_, k, cx, cy) in found) {
       final hit = refineAt(k, cx, cy);
       if (hit != null) return hit;
-      if (refines >= 12) break;
+      if (refines >= budget) break;
     }
-    return null;
+    if (f == fine) return null;
   }
 
   final anchors = _anchors(hay, needle, tolerance + 10);
@@ -371,7 +426,45 @@ class _NeedleLum {
   }
 
   /// Nearly one colour: the brightness pattern says nothing.
-  bool get flat => offsets.isEmpty || norm / math.sqrt(offsets.length) < 4;
+  late final bool flat = offsets.isEmpty || norm / math.sqrt(offsets.length) < 4;
+}
+
+/// Precompute the screen stride and fixed terms of the 32-pixel correlation
+/// once per scale. The full check still decides which candidates to refine.
+class _ProbePattern {
+  final Int32List offsets;
+  final Float64List values;
+  late final double variance;
+
+  _ProbePattern(_NeedleLum n, int stride)
+      : offsets = Int32List(n.probes.length),
+        values = Float64List(n.probes.length) {
+    var sum = 0.0;
+    for (var i = 0; i < offsets.length; i++) {
+      final k = n.probes[i], p = n.offsets[k];
+      offsets[i] = p ~/ n.n.w * stride + p % n.n.w;
+      values[i] = n.centred[k];
+      sum += values[i];
+    }
+    var sq = 0.0;
+    for (var i = 0; i < values.length; i++) {
+      values[i] -= sum / values.length;
+      sq += values[i] * values[i];
+    }
+    variance = sq;
+  }
+
+  bool matches(Uint8List data, int base) {
+    var sum = 0.0, squares = 0.0, cross = 0.0;
+    for (var i = 0; i < offsets.length; i++) {
+      final v = data[base + offsets[i]].toDouble();
+      sum += v;
+      squares += v * v;
+      cross += v * values[i];
+    }
+    final spread = squares - sum * sum / offsets.length;
+    return cross > 0 && spread > 0 && variance > 0 && cross * cross >= 0.25 * spread * variance;
+  }
 }
 
 /// Summed-area tables of a brightness image (the haystack, possibly
@@ -436,17 +529,14 @@ class _LumTable {
 
   /// Normalised cross-correlation of the needle brightness with the image
   /// at ([x], [y]): 1 — the same pattern, 0 — unrelated. A flat needle
-  /// always gives 1 (nothing to compare). With [sparse], only a few
-  /// telling pixels are used: a rough but fast estimate.
-  double correlation(_NeedleLum n, int x, int y, {bool sparse = false}) {
+  /// always gives 1 (nothing to compare).
+  double correlation(_NeedleLum n, int x, int y) {
     if (n.flat) return 1;
     if (plainFor(n, x, y)) return 0;
     final nw = n.n.w;
-    final idx = sparse ? n.probes : null;
-    final cnt = idx?.length ?? n.offsets.length;
+    final cnt = n.offsets.length;
     var hs = 0.0, hq = 0.0, cross = 0.0, ns = 0.0, nq = 0.0;
-    for (var i = 0; i < cnt; i++) {
-      final k = idx == null ? i : idx[i];
+    for (var k = 0; k < cnt; k++) {
       final p = n.offsets[k];
       final v = lum[(y + p ~/ nw) * w + x + p % nw].toDouble();
       final c = n.centred[k];

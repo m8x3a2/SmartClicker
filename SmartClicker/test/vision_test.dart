@@ -180,6 +180,19 @@ log(len(read_text(50%, 50%, 10%, 10%)))
     expect(findBitmapScaled(hay, needle, maxScale: 1.3), isNull);
   });
 
+  test('large screen search keeps fine details and rejects unrelated regions', () {
+    final piece = button(120, 60);
+    final small = resize(piece, 75, 38);
+    final hay = scene(740, 410);
+    expect(findBitmapScaled(hay, small), isNull);
+    paste(hay, piece, 620, 350);
+    final hit = findBitmapScaled(hay, small);
+    expect(hit, isNotNull);
+    expect(hit!.x + hit.w ~/ 2, closeTo(680, 2));
+    expect(hit.y + hit.h ~/ 2, closeTo(380, 2));
+    expect(hit.scale, closeTo(1.6, 0.05));
+  });
+
   test('поиск картинки в другом масштабе', () {
     final needle = button(48, 24);
     for (final (k, sw, sh) in [

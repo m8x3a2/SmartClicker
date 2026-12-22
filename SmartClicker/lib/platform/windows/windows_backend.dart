@@ -314,30 +314,37 @@ class WindowsBackend
   @override
   Uint8List capture(int x, int y, int w, int h) {
     if (w <= 0 || h <= 0) return Uint8List(0);
-    final screen = _GetDC(0);
-    final mem = _CreateCompatibleDC(screen);
-    final bmp = _CreateCompatibleBitmap(screen, w, h);
-    final old = _SelectObject(mem, bmp);
-    final bytes = w * h * 4;
-    final buf = calloc<Uint8>(bytes);
+    if (w > 0x7fffffff ~/ 4 ~/ h) throw StateError(tr('windows_backend.captureFailed'));
+    final bits = calloc<Pointer<Uint8>>();
     final bmi = calloc<Uint8>(64);
+    final screen = _GetDC(0);
+    var mem = 0, bmp = 0, old = 0;
     try {
-      _BitBlt(mem, 0, 0, w, h, screen, x, y, 0x00CC0020);
-      _SelectObject(mem, old);
+      if (screen == 0) throw StateError(tr('windows_backend.captureFailed'));
+      mem = _CreateCompatibleDC(screen);
+      if (mem == 0) throw StateError(tr('windows_backend.captureFailed'));
       final d = ByteData.sublistView(bmi.asTypedList(64));
       d.setUint32(0, 40, Endian.little);
       d.setInt32(4, w, Endian.little);
       d.setInt32(8, -h, Endian.little); // top-down rows
       d.setUint16(12, 1, Endian.little);
       d.setUint16(14, 32, Endian.little);
-      _GetDIBits(screen, bmp, 0, h, buf, bmi, 0);
-      return Uint8List.fromList(buf.asTypedList(bytes));
+      // Blit straight into a top-down DIB, avoiding a second GetDIBits transfer.
+      bmp = _CreateDIBSection(screen, bmi, 0, bits, 0, 0);
+      if (bmp == 0 || bits.value == nullptr) throw StateError(tr('windows_backend.captureFailed'));
+      old = _SelectObject(mem, bmp);
+      if (old == 0 || old == -1 || _BitBlt(mem, 0, 0, w, h, screen, x, y, 0x00CC0020) == 0 ||
+          _GdiFlush() == 0) {
+        throw StateError(tr('windows_backend.captureFailed'));
+      }
+      return Uint8List.fromList(bits.value.asTypedList(w * h * 4));
     } finally {
-      calloc.free(buf);
+      if (old != 0 && old != -1) _SelectObject(mem, old);
+      if (bmp != 0) _DeleteObject(bmp);
+      if (mem != 0) _DeleteDC(mem);
+      if (screen != 0) _ReleaseDC(0, screen);
+      calloc.free(bits);
       calloc.free(bmi);
-      _DeleteObject(bmp);
-      _DeleteDC(mem);
-      _ReleaseDC(0, screen);
     }
   }
 

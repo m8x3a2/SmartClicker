@@ -243,9 +243,7 @@ final _GetPixel =_gdi32.lookupFunction<Uint32 Function(IntPtr, Int32, Int32),
 final _CreateCompatibleDC = _gdi32
     .lookupFunction<IntPtr Function(IntPtr), int Function(int)>('CreateCompatibleDC');
 
-final _CreateCompatibleBitmap = _gdi32.lookupFunction<
-    IntPtr Function(IntPtr, Int32, Int32),
-    int Function(int, int, int)>('CreateCompatibleBitmap');
+final _GdiFlush = _gdi32.lookupFunction<Int32 Function(), int Function()>('GdiFlush');
 
 final _SelectObject = _gdi32.lookupFunction<IntPtr Function(IntPtr, IntPtr),
     int Function(int, int)>('SelectObject');
@@ -254,12 +252,6 @@ final _BitBlt = _gdi32.lookupFunction<
     Int32 Function(
         IntPtr, Int32, Int32, Int32, Int32, IntPtr, Int32, Int32, Uint32),
     int Function(int, int, int, int, int, int, int, int, int)>('BitBlt');
-
-final _GetDIBits = _gdi32.lookupFunction<
-    Int32 Function(IntPtr, IntPtr, Uint32, Uint32, Pointer<Uint8>,
-        Pointer<Uint8>, Uint32),
-    int Function(int, int, int, int, Pointer<Uint8>, Pointer<Uint8>,
-        int)>('GetDIBits');
 
 final _DeleteObject = _gdi32
     .lookupFunction<Int32 Function(IntPtr), int Function(int)>('DeleteObject');
