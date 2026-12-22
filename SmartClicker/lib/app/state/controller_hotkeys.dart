@@ -13,14 +13,13 @@ extension AppControllerHotkeys on AppController {
   bool _pressed(String combo) {
     if (combo.isEmpty) return false;
     final down = _comboDown(combo);
-    final hit =
-        AppControllerHotkeys.freshPress(_hotkeyState, combo, down) ||
-        AppControllerHotkeys.quickPress(
-          _hotkeyFired,
-          combo,
-          backend.comboPresses(AppController.comboVks(combo)),
-          down,
-        );
+    final hit = AppControllerHotkeys.pollPress(
+      _hotkeyState,
+      _hotkeyFired,
+      combo,
+      down,
+      backend.comboPresses(AppController.comboVks(combo)),
+    );
     // Caps Lock of a hotkey ("capslock+q") also switched capital letters on
     // or off; it is switched back once released (see _onPoll) — only when
     // the hotkey does something now (otherwise the keys go on as usual).
@@ -49,6 +48,20 @@ extension AppControllerHotkeys on AppController {
       backend.keyEvent('f24', false);
     }
     return hit;
+  }
+
+  /// Always consume the hook counter, even when the key is still down.
+  /// Otherwise a release before the next poll fires the same action twice.
+  static bool pollPress(
+    Map<String, bool> held,
+    Map<String, ({int gen, int count})> fired,
+    String combo,
+    bool down,
+    ({int gen, int count})? now,
+  ) {
+    final pressed = freshPress(held, combo, down);
+    final tapped = quickPress(fired, combo, now, down);
+    return pressed || tapped;
   }
 
   /// A held-back combo was pressed and let go between two polls (the hook

@@ -7,6 +7,18 @@ import 'package:smart_clicker/platform/keys.dart';
 import 'package:smart_clicker/platform/stub_backend.dart';
 
 void main() {
+  test('one poll on key down followed immediately by release fires only once', () {
+    final held = <String, bool>{};
+    final counts = <String, ({int gen, int count})>{};
+    bool poll(bool down, int count) =>
+        AppControllerHotkeys.pollPress(held, counts, 'f8', down, (gen: 1, count: count));
+    expect(poll(false, 0), isFalse);
+    expect(poll(true, 1), isTrue);
+    expect(poll(false, 1), isFalse);
+    expect(poll(false, 2), isTrue); // A second tap entirely between polls.
+    expect(poll(false, 2), isFalse);
+  });
+
   test('главная клавиша сочетания и когда нажатие его завершает', () {
     final ctrlAltS = AppController.comboVks('ctrl+alt+s');
     expect(mainKeyOf(ctrlAltS), 0x53);

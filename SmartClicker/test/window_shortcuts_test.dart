@@ -12,7 +12,7 @@ import 'package:smart_clicker/core/storage/storage.dart';
 import 'package:smart_clicker/platform/stub_backend.dart';
 
 void main() {
-  testWidgets('Ctrl+B cycles views with Latin and Cyrillic key events', (tester) async {
+  testWidgets('Ctrl+B and Ctrl+K work on both layouts and respect modal dialogs', (tester) async {
     tester.view.physicalSize = const Size(1580, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -28,24 +28,42 @@ void main() {
       await tester.pump();
       expect(app.settings.editorView, 'code');
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      void press(LogicalKeyboardKey key, PhysicalKeyboardKey physical) {
+        // The default Android simulator cannot encode a Cyrillic logical key.
+        HardwareKeyboard.instance.handleKeyEvent(KeyDownEvent(
+          physicalKey: physical,
+          logicalKey: key,
+          timeStamp: Duration.zero,
+        ));
+        HardwareKeyboard.instance.handleKeyEvent(KeyUpEvent(
+          physicalKey: physical,
+          logicalKey: key,
+          timeStamp: const Duration(milliseconds: 20),
+        ));
+      }
+
       for (final (key, expected) in const [
         (LogicalKeyboardKey.keyB, 'blocks'),
         (LogicalKeyboardKey(0x438), 'split'),
         (LogicalKeyboardKey.keyB, 'code'),
       ]) {
-        // The default Android simulator cannot encode a Cyrillic logical key.
-        HardwareKeyboard.instance.handleKeyEvent(KeyDownEvent(
-          physicalKey: PhysicalKeyboardKey.keyB,
-          logicalKey: key,
-          timeStamp: Duration.zero,
-        ));
-        HardwareKeyboard.instance.handleKeyEvent(KeyUpEvent(
-          physicalKey: PhysicalKeyboardKey.keyB,
-          logicalKey: key,
-          timeStamp: const Duration(milliseconds: 20),
-        ));
+        press(key, PhysicalKeyboardKey.keyB);
         await tester.pump();
         expect(app.settings.editorView, expected);
+      }
+      for (final key in const [LogicalKeyboardKey.keyK, LogicalKeyboardKey(0x43b)]) {
+        press(key, PhysicalKeyboardKey.keyK);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(Dialog), findsOneWidget);
+        press(LogicalKeyboardKey.keyB, PhysicalKeyboardKey.keyB);
+        await tester.pump();
+        expect(app.settings.editorView, 'code');
+        Navigator.of(tester.element(find.byType(Dialog))).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.byType(Dialog), findsNothing);
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       expect(editor.text.trim(), 'log("OK")');
